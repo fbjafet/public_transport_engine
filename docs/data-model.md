@@ -184,6 +184,8 @@ erDiagram
 
 ## What I changed after testing
 
-| Date | What I changed | Why (what testing showed me) |
-|---|---|---|
-| [DATE] | [CHANGE] | [REASON] |
+| Date         | What I changed                                                           | Why (what testing showed me)                                                              |
+| ------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| [2026_12_01] | Enforced the Database to "remember" rule number 3 described on AGENTS.md | [SQLite "forgets" the rule every time it runs, so the rule has to be enforced every time] |
+|              |                                                                          |                                                                                           |
+|              |                                                                          |                                                                                           |
