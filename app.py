@@ -5,12 +5,85 @@ Run migrations first with: python tools/migrate.py app.db
 Then start the app with:   python app.py
 """
 
+import os
 import sqlite3
-from flask import Flask, redirect, render_template_string, request, url_for
+from flask import Flask, g, redirect, render_template_string, request, session, url_for
+from werkzeug.security import check_password_hash
 
 import db
 
 app = Flask(__name__)
+app.secret_key = os.environ["SECRET_KEY"]
+
+
+# ---------------------------------------------------------------------------
+# Authentication (uses the users table via db.py)
+# ---------------------------------------------------------------------------
+
+LOGIN_FORM_HTML = """
+<h1>Sign in</h1>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post" action="{{ url_for('login') }}">
+  <div class="form-row">
+    <label for="username">Username</label>
+    <input id="username" name="username" value="{{ username }}" autocomplete="username" required autofocus>
+  </div>
+  <div class="form-row">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+  </div>
+  <div class="actions">
+    <button type="submit">Sign in</button>
+  </div>
+</form>
+"""
+
+
+@app.before_request
+def require_login():
+    """Load the signed-in user from the session and redirect guests to /login."""
+    user_id = session.get("user_id")
+    g.user = db.get_user(user_id) if user_id is not None else None
+    if g.user is not None and not g.user["is_active"]:
+        session.clear()
+        g.user = None
+
+    if request.endpoint == "login":
+        return None
+    if g.user is None:
+        return redirect(url_for("login"))
+    return None
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "GET":
+        if g.user is not None:
+            return redirect(url_for("index"))
+        return render_page("Sign in", LOGIN_FORM_HTML, username="", error=None)
+
+    username = (request.form.get("username") or "").strip().lower()
+    password = request.form.get("password") or ""
+    user = db.get_user_by_username(username)
+
+    if user is not None and user["is_active"] and check_password_hash(user["password_hash"], password):
+        session.clear()
+        session["user_id"] = user["id"]
+        return redirect(url_for("index"))
+
+    return render_page(
+        "Sign in",
+        LOGIN_FORM_HTML,
+        status_code=401,
+        username=username,
+        error="Invalid username or password.",
+    )
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
 
 
 # ---------------------------------------------------------------------------
@@ -113,6 +186,7 @@ BASE_HTML = """<!doctype html>
   </style>
 </head>
 <body>
+  {% if g.user %}
   <nav>
     <a href="{{ url_for('index') }}">Dashboard</a>
     <a href="{{ url_for('routes_list') }}">Routes</a>
@@ -120,7 +194,12 @@ BASE_HTML = """<!doctype html>
     <a href="{{ url_for('trips_list') }}">Trips</a>
     <a href="{{ url_for('disruptions_list') }}">Disruptions</a>
     <a href="{{ url_for('alerts_list') }}">Service Alerts</a>
+    <span style="color: #d1d5db; margin-right: 12px;">{{ g.user['username'] }} ({{ g.user['role'] }})</span>
+    <form class="inline-form" method="post" action="{{ url_for('logout') }}">
+      <button type="submit">Sign out</button>
+    </form>
   </nav>
+  {% endif %}
   <!-- BODY -->
 </body>
 </html>
