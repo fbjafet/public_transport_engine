@@ -15,9 +15,27 @@ import db
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
 
+DISPATCHER_ONLY_ENDPOINTS = {
+    "route_new",
+    "route_edit",
+    "route_delete",
+    "stop_new",
+    "stop_edit",
+    "stop_delete",
+    "trip_new",
+    "trip_edit",
+    "trip_delete",
+    "disruption_new",
+    "disruption_edit",
+    "disruption_delete",
+    "alert_new",
+    "alert_edit",
+    "alert_delete",
+}
+
 
 # ---------------------------------------------------------------------------
-# Authentication (uses the users table via db.py)
+# Authentication & role checks (uses the users table via db.py)
 # ---------------------------------------------------------------------------
 
 LOGIN_FORM_HTML = """
@@ -41,7 +59,7 @@ LOGIN_FORM_HTML = """
 
 @app.before_request
 def require_login():
-    """Load the signed-in user from the session and redirect guests to /login."""
+    """Load the signed-in user, redirect guests to /login, and block viewers from write routes."""
     user_id = session.get("user_id")
     g.user = db.get_user(user_id) if user_id is not None else None
     if g.user is not None and not g.user["is_active"]:
@@ -52,6 +70,8 @@ def require_login():
         return None
     if g.user is None:
         return redirect(url_for("login"))
+    if request.endpoint in DISPATCHER_ONLY_ENDPOINTS and g.user["role"] != "dispatcher":
+        return forbidden_page()
     return None
 
 
@@ -159,6 +179,16 @@ def not_found_page(entity_name):
     return render_page("Not Found", body, status_code=404, entity_name=entity_name)
 
 
+def forbidden_page():
+    """Return a friendly 403 Forbidden page for read-only accounts."""
+    body = """
+    <h1>403 - Access Denied</h1>
+    <p>Your account has read-only (viewer) access. Only dispatchers can add, edit, or delete records.</p>
+    <p><a href="{{ url_for('index') }}">Back to dashboard</a></p>
+    """
+    return render_page("Access Denied", body, status_code=403)
+
+
 # ---------------------------------------------------------------------------
 # Shared HTML layout
 # ---------------------------------------------------------------------------
@@ -214,7 +244,11 @@ BASE_HTML = """<!doctype html>
 def index():
     body = """
     <h1>Multimodal Public Transit Disruption &amp; Passenger Notification Engine</h1>
-    <p>Choose a section below to view, add, edit, or delete records stored in SQLite.</p>
+    {% if g.user['role'] == 'dispatcher' %}
+      <p>Choose a section below to view, add, edit, or delete records stored in SQLite.</p>
+    {% else %}
+      <p>Choose a section below to view records stored in SQLite (read-only access).</p>
+    {% endif %}
     <ul>
       <li><a href="{{ url_for('routes_list') }}">Routes</a> ({{ counts.routes }})</li>
       <li><a href="{{ url_for('stops_list') }}">Stops</a> ({{ counts.stops }})</li>
@@ -277,9 +311,14 @@ ROUTE_FORM_HTML = """
 def routes_list():
     body = """
     <h1>Routes</h1>
-    <p><a href="{{ url_for('route_new') }}">+ Add Route</a></p>
+    {% if g.user['role'] == 'dispatcher' %}
+      <p><a href="{{ url_for('route_new') }}">+ Add Route</a></p>
+    {% endif %}
     <table>
-      <tr><th>ID</th><th>Code</th><th>Name</th><th>Mode</th><th>Status</th><th>Actions</th></tr>
+      <tr>
+        <th>ID</th><th>Code</th><th>Name</th><th>Mode</th><th>Status</th>
+        {% if g.user['role'] == 'dispatcher' %}<th>Actions</th>{% endif %}
+      </tr>
       {% for r in routes %}
         <tr>
           <td>{{ r['id'] }}</td>
@@ -287,10 +326,12 @@ def routes_list():
           <td>{{ r['name'] }}</td>
           <td>{{ r['mode'] }}</td>
           <td>{{ r['status'] }}</td>
-          <td><a href="{{ url_for('route_edit', route_id=r['id']) }}">Edit</a></td>
+          {% if g.user['role'] == 'dispatcher' %}
+            <td><a href="{{ url_for('route_edit', route_id=r['id']) }}">Edit</a></td>
+          {% endif %}
         </tr>
       {% else %}
-        <tr><td colspan="6">No routes found.</td></tr>
+        <tr><td colspan="{{ 6 if g.user['role'] == 'dispatcher' else 5 }}">No routes found.</td></tr>
       {% endfor %}
     </table>
     """
@@ -340,10 +381,12 @@ def route_detail(route_id):
     <p><strong>Mode:</strong> {{ route['mode'] }}</p>
     <p><strong>Status:</strong> {{ route['status'] }}</p>
     <div class="actions">
-      <a href="{{ url_for('route_edit', route_id=route['id']) }}">Edit</a>
-      <form class="inline-form" method="post" action="{{ url_for('route_delete', route_id=route['id']) }}">
-        <button type="submit">Delete</button>
-      </form>
+      {% if g.user['role'] == 'dispatcher' %}
+        <a href="{{ url_for('route_edit', route_id=route['id']) }}">Edit</a>
+        <form class="inline-form" method="post" action="{{ url_for('route_delete', route_id=route['id']) }}">
+          <button type="submit">Delete</button>
+        </form>
+      {% endif %}
       <a href="{{ url_for('routes_list') }}">Back to Routes</a>
     </div>
     """
@@ -459,9 +502,14 @@ STOP_FORM_HTML = """
 def stops_list():
     body = """
     <h1>Stops</h1>
-    <p><a href="{{ url_for('stop_new') }}">+ Add Stop</a></p>
+    {% if g.user['role'] == 'dispatcher' %}
+      <p><a href="{{ url_for('stop_new') }}">+ Add Stop</a></p>
+    {% endif %}
     <table>
-      <tr><th>ID</th><th>Stop Code</th><th>Name</th><th>Latitude</th><th>Longitude</th><th>Digital Signage</th><th>Actions</th></tr>
+      <tr>
+        <th>ID</th><th>Stop Code</th><th>Name</th><th>Latitude</th><th>Longitude</th><th>Digital Signage</th>
+        {% if g.user['role'] == 'dispatcher' %}<th>Actions</th>{% endif %}
+      </tr>
       {% for s in stops %}
         <tr>
           <td>{{ s['id'] }}</td>
@@ -470,10 +518,12 @@ def stops_list():
           <td>{{ s['latitude'] }}</td>
           <td>{{ s['longitude'] }}</td>
           <td>{{ 'Yes' if s['has_digital_signage'] else 'No' }}</td>
-          <td><a href="{{ url_for('stop_edit', stop_id=s['id']) }}">Edit</a></td>
+          {% if g.user['role'] == 'dispatcher' %}
+            <td><a href="{{ url_for('stop_edit', stop_id=s['id']) }}">Edit</a></td>
+          {% endif %}
         </tr>
       {% else %}
-        <tr><td colspan="7">No stops found.</td></tr>
+        <tr><td colspan="{{ 7 if g.user['role'] == 'dispatcher' else 6 }}">No stops found.</td></tr>
       {% endfor %}
     </table>
     """
@@ -526,10 +576,12 @@ def stop_detail(stop_id):
     <p><strong>Coordinates:</strong> {{ stop['latitude'] }}, {{ stop['longitude'] }}</p>
     <p><strong>Digital Signage:</strong> {{ 'Yes' if stop['has_digital_signage'] else 'No' }}</p>
     <div class="actions">
-      <a href="{{ url_for('stop_edit', stop_id=stop['id']) }}">Edit</a>
-      <form class="inline-form" method="post" action="{{ url_for('stop_delete', stop_id=stop['id']) }}">
-        <button type="submit">Delete</button>
-      </form>
+      {% if g.user['role'] == 'dispatcher' %}
+        <a href="{{ url_for('stop_edit', stop_id=stop['id']) }}">Edit</a>
+        <form class="inline-form" method="post" action="{{ url_for('stop_delete', stop_id=stop['id']) }}">
+          <button type="submit">Delete</button>
+        </form>
+      {% endif %}
       <a href="{{ url_for('stops_list') }}">Back to Stops</a>
     </div>
     """
@@ -650,9 +702,14 @@ TRIP_FORM_HTML = """
 def trips_list():
     body = """
     <h1>Trips</h1>
-    <p><a href="{{ url_for('trip_new') }}">+ Add Trip</a></p>
+    {% if g.user['role'] == 'dispatcher' %}
+      <p><a href="{{ url_for('trip_new') }}">+ Add Trip</a></p>
+    {% endif %}
     <table>
-      <tr><th>ID</th><th>Route ID</th><th>Headsign</th><th>Scheduled Departure</th><th>Delay (min)</th><th>Status</th><th>Actions</th></tr>
+      <tr>
+        <th>ID</th><th>Route ID</th><th>Headsign</th><th>Scheduled Departure</th><th>Delay (min)</th><th>Status</th>
+        {% if g.user['role'] == 'dispatcher' %}<th>Actions</th>{% endif %}
+      </tr>
       {% for t in trips %}
         <tr>
           <td><a href="{{ url_for('trip_detail', trip_id=t['id']) }}">{{ t['id'] }}</a></td>
@@ -661,10 +718,12 @@ def trips_list():
           <td>{{ t['scheduled_departure'] }}</td>
           <td>{{ t['delay_minutes'] }}</td>
           <td>{{ t['status'] }}</td>
-          <td><a href="{{ url_for('trip_edit', trip_id=t['id']) }}">Edit</a></td>
+          {% if g.user['role'] == 'dispatcher' %}
+            <td><a href="{{ url_for('trip_edit', trip_id=t['id']) }}">Edit</a></td>
+          {% endif %}
         </tr>
       {% else %}
-        <tr><td colspan="7">No trips found.</td></tr>
+        <tr><td colspan="{{ 7 if g.user['role'] == 'dispatcher' else 6 }}">No trips found.</td></tr>
       {% endfor %}
     </table>
     """
@@ -726,10 +785,12 @@ def trip_detail(trip_id):
     <p><strong>Delay Minutes:</strong> {{ trip['delay_minutes'] }}</p>
     <p><strong>Status:</strong> {{ trip['status'] }}</p>
     <div class="actions">
-      <a href="{{ url_for('trip_edit', trip_id=trip['id']) }}">Edit</a>
-      <form class="inline-form" method="post" action="{{ url_for('trip_delete', trip_id=trip['id']) }}">
-        <button type="submit">Delete</button>
-      </form>
+      {% if g.user['role'] == 'dispatcher' %}
+        <a href="{{ url_for('trip_edit', trip_id=trip['id']) }}">Edit</a>
+        <form class="inline-form" method="post" action="{{ url_for('trip_delete', trip_id=trip['id']) }}">
+          <button type="submit">Delete</button>
+        </form>
+      {% endif %}
       <a href="{{ url_for('trips_list') }}">Back to Trips</a>
     </div>
     """
@@ -866,9 +927,14 @@ DISRUPTION_FORM_HTML = """
 def disruptions_list():
     body = """
     <h1>Disruption Events</h1>
-    <p><a href="{{ url_for('disruption_new') }}">+ Log Disruption Event</a></p>
+    {% if g.user['role'] == 'dispatcher' %}
+      <p><a href="{{ url_for('disruption_new') }}">+ Log Disruption Event</a></p>
+    {% endif %}
     <table>
-      <tr><th>ID</th><th>Route ID</th><th>Severity</th><th>Status</th><th>Note</th><th>Created At</th><th>Actions</th></tr>
+      <tr>
+        <th>ID</th><th>Route ID</th><th>Severity</th><th>Status</th><th>Note</th><th>Created At</th>
+        {% if g.user['role'] == 'dispatcher' %}<th>Actions</th>{% endif %}
+      </tr>
       {% for e in events %}
         <tr>
           <td><a href="{{ url_for('disruption_detail', event_id=e['id']) }}">{{ e['id'] }}</a></td>
@@ -877,10 +943,12 @@ def disruptions_list():
           <td>{{ e['status'] }}</td>
           <td>{{ e['raw_driver_note'] }}</td>
           <td>{{ e['created_at'] }}</td>
-          <td><a href="{{ url_for('disruption_edit', event_id=e['id']) }}">Edit</a></td>
+          {% if g.user['role'] == 'dispatcher' %}
+            <td><a href="{{ url_for('disruption_edit', event_id=e['id']) }}">Edit</a></td>
+          {% endif %}
         </tr>
       {% else %}
-        <tr><td colspan="7">No disruption events found.</td></tr>
+        <tr><td colspan="{{ 7 if g.user['role'] == 'dispatcher' else 6 }}">No disruption events found.</td></tr>
       {% endfor %}
     </table>
     """
@@ -978,10 +1046,12 @@ def disruption_detail(event_id):
     <p><strong>Created At:</strong> {{ event['created_at'] }}</p>
     <p><strong>Resolved At:</strong> {{ event['resolved_at'] or 'Not resolved' }}</p>
     <div class="actions">
-      <a href="{{ url_for('disruption_edit', event_id=event['id']) }}">Edit</a>
-      <form class="inline-form" method="post" action="{{ url_for('disruption_delete', event_id=event['id']) }}">
-        <button type="submit">Delete</button>
-      </form>
+      {% if g.user['role'] == 'dispatcher' %}
+        <a href="{{ url_for('disruption_edit', event_id=event['id']) }}">Edit</a>
+        <form class="inline-form" method="post" action="{{ url_for('disruption_delete', event_id=event['id']) }}">
+          <button type="submit">Delete</button>
+        </form>
+      {% endif %}
       <a href="{{ url_for('disruptions_list') }}">Back to Disruptions</a>
     </div>
     """
@@ -1153,9 +1223,14 @@ ALERT_FORM_HTML = """
 def alerts_list():
     body = """
     <h1>Service Alerts</h1>
-    <p><a href="{{ url_for('alert_new') }}">+ Create Service Alert</a></p>
+    {% if g.user['role'] == 'dispatcher' %}
+      <p><a href="{{ url_for('alert_new') }}">+ Create Service Alert</a></p>
+    {% endif %}
     <table>
-      <tr><th>ID</th><th>Disruption ID</th><th>Mode</th><th>Channel</th><th>Tone</th><th>Status</th><th>Message</th><th>Actions</th></tr>
+      <tr>
+        <th>ID</th><th>Disruption ID</th><th>Mode</th><th>Channel</th><th>Tone</th><th>Status</th><th>Message</th>
+        {% if g.user['role'] == 'dispatcher' %}<th>Actions</th>{% endif %}
+      </tr>
       {% for a in alerts %}
         <tr>
           <td><a href="{{ url_for('alert_detail', alert_id=a['id']) }}">{{ a['id'] }}</a></td>
@@ -1165,10 +1240,12 @@ def alerts_list():
           <td>{{ a['tone'] }}</td>
           <td>{{ a['status'] }}</td>
           <td>{{ a['message_body'] }}</td>
-          <td><a href="{{ url_for('alert_edit', alert_id=a['id']) }}">Edit</a></td>
+          {% if g.user['role'] == 'dispatcher' %}
+            <td><a href="{{ url_for('alert_edit', alert_id=a['id']) }}">Edit</a></td>
+          {% endif %}
         </tr>
       {% else %}
-        <tr><td colspan="8">No service alerts found.</td></tr>
+        <tr><td colspan="{{ 8 if g.user['role'] == 'dispatcher' else 7 }}">No service alerts found.</td></tr>
       {% endfor %}
     </table>
     """
@@ -1238,10 +1315,12 @@ def alert_detail(alert_id):
     <p><strong>Status:</strong> {{ alert['status'] }}</p>
     <p><strong>Published At:</strong> {{ alert['published_at'] or 'Not published' }}</p>
     <div class="actions">
-      <a href="{{ url_for('alert_edit', alert_id=alert['id']) }}">Edit</a>
-      <form class="inline-form" method="post" action="{{ url_for('alert_delete', alert_id=alert['id']) }}">
-        <button type="submit">Delete</button>
-      </form>
+      {% if g.user['role'] == 'dispatcher' %}
+        <a href="{{ url_for('alert_edit', alert_id=alert['id']) }}">Edit</a>
+        <form class="inline-form" method="post" action="{{ url_for('alert_delete', alert_id=alert['id']) }}">
+          <button type="submit">Delete</button>
+        </form>
+      {% endif %}
       <a href="{{ url_for('alerts_list') }}">Back to Service Alerts</a>
     </div>
     """
