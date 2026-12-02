@@ -2,7 +2,13 @@
 import pytest
 from flask import Blueprint, Flask
 
-from app.security import CurrentUser, fingerprint, init_security, llm_action_limit, require_dispatcher
+from app.security import (
+    CurrentUser,
+    fingerprint,
+    init_security,
+    llm_action_limit,
+    require_dispatcher,
+)
 
 
 @pytest.fixture

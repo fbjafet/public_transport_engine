@@ -7,6 +7,7 @@ Then start the app with:   python app.py
 
 import os
 import sqlite3
+
 from flask import Flask, g, redirect, render_template_string, request, session, url_for
 from werkzeug.security import check_password_hash
 

@@ -1,6 +1,14 @@
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, Response, abort, g, render_template, request, stream_with_context
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    g,
+    render_template,
+    request,
+    stream_with_context,
+)
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
