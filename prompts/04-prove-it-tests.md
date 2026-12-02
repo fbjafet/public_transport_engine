@@ -27,7 +27,7 @@ Also write:
 - one test that asking for an id that does not exist returns None (not an error)
 
 Do not change my app, db.py or the schema to make a test pass. If a test fails, tell me why.
-Tell me the exact command to run the tests on [Windows / Mac].
+Tell me the exact command to run the tests on [Windows (using Git Bash) / Mac].
 Then list any decision you made that I did not specify.
 ```
 
