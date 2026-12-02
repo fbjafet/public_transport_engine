@@ -13,8 +13,20 @@ Dispatchers (with admin access) use it to monitor transport operations across bu
 | trips             | One timetable slot journey belonging to a route (repeating daily, though some trips do not run every day).  |
 | disruption_events | One punctual disruption event that affects a route (and optionally a specific stop and/or a specific trip). |
 | service_alerts    | One punctual alert created or sent to commuters on a specific channel once a disruption event takes place.  |
+| users             | One staff account (dispatcher or viewer) that can sign in to the dashboard.                                 |
+| route_stops       | One ordered link placing a physical stop at a numbered position along a specific route.                     |
 
 ## Fields
+
+### [users]
+
+| Field         | Type    | Required? | Rules (constraints)                                                  | Example         |
+| ------------- | ------- | --------- | -------------------------------------------------------------------- | --------------- |
+| id            | INTEGER | yes       | PRIMARY KEY AUTOINCREMENT                                            | 1               |
+| username      | TEXT    | yes       | NOT NULL, UNIQUE, CHECK (length(username) <= 80)                     | dispatcher1     |
+| password_hash | TEXT    | yes       | NOT NULL                                                             | scrypt:32768... |
+| role          | TEXT    | yes       | NOT NULL, DEFAULT 'viewer', CHECK (role IN ('dispatcher', 'viewer')) | dispatcher      |
+| is_active     | INTEGER | yes       | NOT NULL, DEFAULT 1, CHECK (is_active IN (0, 1))                     | 1               |
 
 ### [Routes]
 
@@ -37,6 +49,14 @@ Dispatchers (with admin access) use it to monitor transport operations across bu
 | longitude           | REAL    | yes       | NOT NULL, CHECK (longitude BETWEEN -180.0 AND 180.0)       | -6.2603                |
 | has_digital_signage | INTEGER | yes       | NOT NULL, DEFAULT 0, CHECK (has_digital_signage IN (0, 1)) | 1                      |
 
+### [route_stops]
+
+| Field         | Type    | Required? | Rules (constraints)                                        | Example |
+| ------------- | ------- | --------- | ---------------------------------------------------------- | ------- |
+| route_id      | INTEGER | yes       | NOT NULL, FOREIGN KEY to routes(id) ON DELETE RESTRICT, PK | 1       |
+| stop_id       | INTEGER | yes       | NOT NULL, FOREIGN KEY to stops(id) ON DELETE RESTRICT, PK  | 2       |
+| stop_sequence | INTEGER | yes       | NOT NULL, CHECK (stop_sequence >= 1), UNIQUE with route_id | 1       |
+
 ### [Trips]
 
 | Field               | Type    | Required? | Rules (constraints)                                                                              | Example             |
@@ -50,18 +70,20 @@ Dispatchers (with admin access) use it to monitor transport operations across bu
 
 ### [disruption_events]
 
-| Field             | Type    | Required? | Rules (constraints)                                                                 | Example                                           |
-| ----------------- | ------- | --------- | ----------------------------------------------------------------------------------- | ------------------------------------------------- |
-| id                | INTEGER | yes       | PRIMARY KEY AUTOINCREMENT                                                           | 1                                                 |
-| route_id          | INTEGER | yes       | NOT NULL, FOREIGN KEY to routes(id) ON DELETE RESTRICT                              | 1                                                 |
-| affected_stop_id  | INTEGER | no        | FOREIGN KEY to stops(id) ON DELETE RESTRICT                                         | 1                                                 |
-| affected_trip_id  | INTEGER | no        | FOREIGN KEY to trips(id) ON DELETE SET NULL                                         | 1                                                 |
-| raw_driver_note   | TEXT    | yes       | NOT NULL                                                                            | Roadworks blocking inbound lane near O'Connell St |
-| severity          | TEXT    | yes       | NOT NULL, DEFAULT 'minor', CHECK (severity IN ('minor', 'major', 'critical'))       | major                                             |
-| diversion_summary | TEXT    | no        | None                                                                                | Diverting via Parnell Square until further notice |
-| status            | TEXT    | yes       | NOT NULL, DEFAULT 'open', CHECK (status IN ('open', 'resolved'))                    | open                                              |
-| created_at        | TEXT    | yes       | NOT NULL, DEFAULT CURRENT_TIMESTAMP (GUESS: please check — ISO-8601 timestamp text) | 2026-11-30 08:35:00                               |
-| resolved_at       | TEXT    | no        | None (GUESS: please check — ISO-8601 timestamp text)                                | 2026-11-30 10:15:00                               |
+| Field             | Type    | Required? | Rules (constraints)                                                                       | Example                                           |
+| ----------------- | ------- | --------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| id                | INTEGER | yes       | PRIMARY KEY AUTOINCREMENT                                                                 | 1                                                 |
+| route_id          | INTEGER | yes       | NOT NULL, FOREIGN KEY to routes(id) ON DELETE RESTRICT                                    | 1                                                 |
+| affected_stop_id  | INTEGER | no        | FOREIGN KEY to stops(id) ON DELETE RESTRICT                                               | 1                                                 |
+| affected_trip_id  | INTEGER | no        | FOREIGN KEY to trips(id) ON DELETE SET NULL                                               | 1                                                 |
+| raw_driver_note   | TEXT    | yes       | NOT NULL                                                                                  | Roadworks blocking inbound lane near O'Connell St |
+| severity          | TEXT    | yes       | NOT NULL, DEFAULT 'minor', CHECK (severity IN ('minor', 'major', 'critical'))             | major                                             |
+| diversion_summary | TEXT    | no        | None                                                                                      | Diverting via Parnell Square until further notice |
+| status            | TEXT    | yes       | NOT NULL, DEFAULT 'open', CHECK (status IN ('open', 'resolved'))                          | open                                              |
+| created_at        | TEXT    | yes       | NOT NULL, DEFAULT CURRENT_TIMESTAMP (GUESS: please check — ISO-8601 timestamp text)       | 2026-11-30 08:35:00                               |
+| resolved_at       | TEXT    | no        | None (GUESS: please check — ISO-8601 timestamp text)                                      | 2026-11-30 10:15:00                               |
+| route_status      | TEXT    | yes       | NOT NULL, DEFAULT 'delayed', CHECK (route_status IN ('delayed', 'diverted', 'suspended')) | diverted                                          |
+| summary_source    | TEXT    | yes       | NOT NULL, DEFAULT 'template', CHECK (summary_source IN ('ai', 'template'))                | template                                          |
 ### [service_alerts]
 
 | Field         | Type    | Required? | Rules (constraints)                                                                            | Example                                                              |
@@ -83,6 +105,7 @@ Dispatchers (with admin access) use it to monitor transport operations across bu
 - One **stop** (`stops`) can be linked to many **disruption events** (`disruption_events`). Each disruption event optionally references at most one affected stop (`disruption_events.affected_stop_id` -> `stops.id`). - 
 - One **trip** (`trips`) can be linked to many **disruption events** (`disruption_events`). Each disruption event optionally references at most one affected trip (`disruption_events.affected_trip_id` -> `trips.id`). - 
 - One **disruption event** (`disruption_events`) has many **service alerts** (`service_alerts`). Each service alert belongs to exactly one disruption event (`service_alerts.disruption_id` -> `disruption_events.id`).
+- Many **routes** (`routes`) link to many **stops** (`stops`) in order through `route_stops` (`route_stops.route_id` -> `routes.id`, `route_stops.stop_id` -> `stops.id`).
 
 ## The delete rule (my decision, with my reason)
 
@@ -126,16 +149,32 @@ Dispatchers (with admin access) use it to monitor transport operations across bu
 
 **Because:** [A trip can be cleared from a disruption event without losing the disruption event itself.]
 
+5. If someone deletes a [route] or [stop] that is still mapped in [route_stops]
+- [x] **RESTRICT**: block the delete until the [route-stop] links are removed first 
+
+**I chose:** [RESTRICT]
+
+**Because:** [Follow suit with the existing restrict rules on routes and stops]
 ## Diagram
 
 
 ```mermaid
 erDiagram
-    ROUTES ||--o{ TRIPS : "has" 
-    ROUTES ||--o{ DISRUPTION_EVENTS : "experiences" 
-    STOPS |o--o{ DISRUPTION_EVENTS : "affected_in" 
-    TRIPS |o--o{ DISRUPTION_EVENTS : "affected_in" 
-    DISRUPTION_EVENTS ||--o{ SERVICE_ALERTS : "triggers"
+	ROUTES ||--o{ ROUTE_STOPS : "includes (ON DELETE RESTRICT)"
+	STOPS ||--o{ ROUTE_STOPS : "listed_in (ON DELETE RESTRICT)" 
+	ROUTES ||--o{ TRIPS : "has (ON DELETE RESTRICT)"
+	ROUTES ||--o{ DISRUPTION_EVENTS : "experiences (ON DELETE RESTRICT)"
+	STOPS |o--o{ DISRUPTION_EVENTS : "affected_in (ON DELETE RESTRICT)"
+	TRIPS |o--o{ DISRUPTION_EVENTS : "affected_in (ON DELETE SET NULL)" 
+	DISRUPTION_EVENTS ||--o{ SERVICE_ALERTS : "triggers (ON DELETE RESTRICT)"
+	
+	USERS { 
+		int id PK 
+		text username UK 
+		text password_hash 
+		text role 
+		int is_active
+	}
     
     ROUTES { 
 	    int id PK 
@@ -152,6 +191,11 @@ erDiagram
 	    real longitude 
 	    int has_digital_signage
     }
+    ROUTE_STOPS { 
+	    int route_id PK,FK 
+	    int stop_id PK,FK 
+	    int stop_sequence UK "unique per route_id"
+	}
     TRIPS { 
 	    int id PK 
 	    int route_id FK 
@@ -167,7 +211,9 @@ erDiagram
 		int affected_trip_id FK 
 		text raw_driver_note 
 		text severity 
-		text diversion_summary 
+		text route_status 
+		text diversion_summary
+		text summary_source
 		text status 
 		text created_at 
 		text resolved_at
@@ -175,10 +221,12 @@ erDiagram
 	SERVICE_ALERTS {
 		int id PK 
 		int disruption_id FK 
-		text mode text channel 
+		text mode 
+		text channel 
 		text tone 
 		text message_body 
-		text status text published_at 
+		text status 
+		text published_at 
 	}
 ```
 
