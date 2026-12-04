@@ -51,8 +51,8 @@ def seed() -> None:
 
         r_bus = Route(route_code="B-39A", name="City Centre – Blanchardstown", mode="bus", status="normal")
         r_rail = Route(route_code="R-DART", name="Coastal Commuter Rail", mode="rail", status="normal")
-        r_tram = Route(route_code="T-RED", name="Red Line Crosstown Tram", mode="tram", status="normal")
-        db.add_all([r_bus, r_rail, r_tram])
+        r_luas = Route(route_code="T-RED", name="Red Line Crosstown Luas", mode="luas", status="normal")
+        db.add_all([r_bus, r_rail, r_luas])
         db.flush()
 
         mappings = [
@@ -61,9 +61,9 @@ def seed() -> None:
             (r_bus.id, stops["S06"].id, 3),
             (r_rail.id, stops["S01"].id, 1),
             (r_rail.id, stops["S05"].id, 2),
-            (r_tram.id, stops["S01"].id, 1),
-            (r_tram.id, stops["S02"].id, 2),
-            (r_tram.id, stops["S03"].id, 3),
+            (r_luas.id, stops["S01"].id, 1),
+            (r_luas.id, stops["S02"].id, 2),
+            (r_luas.id, stops["S03"].id, 3),
         ]
         db.execute(
             route_stops.insert(),
@@ -79,9 +79,9 @@ def seed() -> None:
                  scheduled_departure=now + timedelta(minutes=5), delay_minutes=12, status="delayed"),
             Trip(route_id=r_rail.id, headsign="Connolly Central",
                  scheduled_departure=now + timedelta(minutes=18), delay_minutes=0, status="scheduled"),
-            Trip(route_id=r_tram.id, headsign="Heuston Interchange",
+            Trip(route_id=r_luas.id, headsign="Heuston Interchange",
                  scheduled_departure=now + timedelta(minutes=3), delay_minutes=0, status="active"),
-            Trip(route_id=r_tram.id, headsign="Connolly Central",
+            Trip(route_id=r_luas.id, headsign="Connolly Central",
                  scheduled_departure=now + timedelta(minutes=11), delay_minutes=0, status="scheduled"),
         ])
 
@@ -110,12 +110,12 @@ def seed() -> None:
 
         db.add_all([
             ServiceAlert(
-                disruption_id=bus_disruption.id, channel="web", tone="informational",
+                disruption_id=bus_disruption.id, mode="bus", channel="web", tone="informational",
                 message_body="Service Update — Route B-39A: Due to emergency roadworks at O'Connell Bridge, northbound buses are diverting via Bachelors Walk. Please allow an extra 15 minutes.",
                 status="published", published_at=now - timedelta(minutes=6),
             ),
             ServiceAlert(
-                disruption_id=bus_disruption.id, channel="signage", tone="urgent",
+                disruption_id=bus_disruption.id, mode="bus", channel="signage", tone="urgent",
                 message_body="B-39A DIVERTED: O'CONNELL BRIDGE NORTHBOUND CLOSED — BOARD AT BACHELORS WALK",
                 status="draft",
             ),

@@ -1,4 +1,4 @@
-"""Users table, derived route status, summary provenance, indexes, FK ondelete.
+"""Users table, derived route status, provenance, indexes, FK ondelete.
 
 Data changes (all reversible except the duplicate-alert clean-up):
 * disruption_events.route_status is backfilled from severity.
@@ -19,11 +19,11 @@ branch_labels = None
 depends_on = None
 
 FKS = [
-    # (table, constraint name, column, referred table, ondelete)
-    ("trips", "trips_route_id_fkey", "route_id", "routes", "CASCADE"),
-    ("disruption_events", "disruption_events_route_id_fkey", "route_id", "routes", "CASCADE"),
-    ("disruption_events", "disruption_events_affected_stop_id_fkey", "affected_stop_id", "stops", "SET NULL"),
-    ("service_alerts", "service_alerts_disruption_id_fkey", "disruption_id", "disruption_events", "CASCADE"),
+    ("trips", "trips_route_id_fkey", "route_id", "routes", "RESTRICT"),
+    ("disruption_events", "disruption_events_route_id_fkey", "route_id", "routes", "RESTRICT"),
+    ("disruption_events", "disruption_events_affected_stop_id_fkey", "affected_stop_id", "stops", "RESTRICT"),
+    ("disruption_events", "disruption_events_affected_trip_id_fkey", "affected_trip_id", "trips", "SET NULL"),
+    ("service_alerts", "service_alerts_disruption_id_fkey", "disruption_id", "disruption_events", "RESTRICT"),
 ]
 
 
@@ -52,15 +52,20 @@ def upgrade() -> None:
             ELSE 'delayed' END
         """
     )
+    op.execute(
+        "UPDATE disruption_events SET summary_source = 'template' WHERE summary_source IS NULL"
+    )
     op.alter_column("disruption_events", "route_status", nullable=False)
+    op.alter_column("disruption_events", "summary_source", nullable=False)
     op.create_check_constraint(
         "ck_disruptions_route_status", "disruption_events",
         "route_status IN ('delayed', 'diverted', 'suspended')",
     )
     op.create_check_constraint(
         "ck_disruptions_summary_source", "disruption_events",
-        "summary_source IS NULL OR summary_source IN ('ai', 'template')",
+        "summary_source IN ('ai', 'template')",
     )
+
 
     # --- derive routes.status from open disruptions -----------------------------
     op.execute(

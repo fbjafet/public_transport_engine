@@ -118,7 +118,7 @@ def world(app):
 
     with get_write_session() as db:
         r1 = Route(route_code="B-1", name="Bus One", mode="bus", status="normal")
-        r2 = Route(route_code="T-2", name="Tram Two", mode="tram", status="normal")
+        r2 = Route(route_code="T-2", name="Luas Two", mode="luas", status="normal")
         s1 = Stop(stop_code="S1", name="Alpha", latitude=1, longitude=1, has_digital_signage=True)
         s2 = Stop(stop_code="S2", name="Beta", latitude=1, longitude=2, has_digital_signage=False)
         s3 = Stop(stop_code="S3", name="Gamma", latitude=1, longitude=3, has_digital_signage=False)

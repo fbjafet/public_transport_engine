@@ -252,10 +252,10 @@ def test_database_rejects_two_published_alerts_on_one_channel(world):
                             route_status="delayed", status="open")
         db.add(d)
         db.flush()
-        db.add(ServiceAlert(disruption_id=d.id, channel="web", tone="informational",
+        db.add(ServiceAlert(disruption_id=d.id, mode="bus", channel="web", tone="informational",
                             message_body="a", status="published"))
         db.flush()
-        db.add(ServiceAlert(disruption_id=d.id, channel="web", tone="informational",
+        db.add(ServiceAlert(disruption_id=d.id, mode="bus", channel="web", tone="informational",
                             message_body="b", status="published"))
         with pytest.raises(IntegrityError):
             db.flush()

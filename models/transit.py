@@ -4,6 +4,7 @@ from typing import Optional
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    UniqueConstraint,
     Column,
     DateTime,
     Float,
@@ -40,9 +41,11 @@ def _utcnow() -> datetime:
 route_stops = Table(
     "route_stops",
     Base.metadata,
-    Column("route_id", ForeignKey("routes.id", ondelete="CASCADE"), primary_key=True),
-    Column("stop_id", ForeignKey("stops.id", ondelete="CASCADE"), primary_key=True),
+    Column("route_id", ForeignKey("routes.id", ondelete="RESTRICT"), primary_key=True),
+    Column("stop_id", ForeignKey("stops.id", ondelete="RESTRICT"), primary_key=True),
     Column("stop_sequence", Integer, nullable=False, default=1),
+    CheckConstraint("stop_sequence >= 1", name="ck_route_stops_sequence"),
+    UniqueConstraint("route_id", "stop_sequence", name="uq_route_stops_route_sequence"),
     Index("ix_route_stops_stop_id", "stop_id"),
 )
 
@@ -66,15 +69,19 @@ class Route(Base):
         secondary=route_stops, back_populates="routes", order_by=route_stops.c.stop_sequence
     )
     trips: Mapped[list["Trip"]] = relationship(
-        back_populates="route", cascade="all, delete-orphan"
+        back_populates="route", passive_deletes="all"
     )
     disruptions: Mapped[list["DisruptionEvent"]] = relationship(
-        back_populates="route", cascade="all, delete-orphan"
+        back_populates="route", passive_deletes="all"
     )
 
 
 class Stop(Base):
     __tablename__ = "stops"
+    __table_args__ = (
+        CheckConstraint("latitude BETWEEN -90.0 AND 90.0", name="ck_stops_latitude"),
+        CheckConstraint("longitude BETWEEN -180.0 AND 180.0", name="ck_stops_longitude"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     stop_code: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
@@ -94,12 +101,13 @@ class Trip(Base):
     __tablename__ = "trips"
     __table_args__ = (
         CheckConstraint(in_list("status", TRIP_STATUSES), name="ck_trips_status"),
+        CheckConstraint("delay_minutes >= 0", name="ck_trips_delay_minutes"),
         Index("ix_trips_route_departure", "route_id", "scheduled_departure"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     route_id: Mapped[int] = mapped_column(
-        ForeignKey("routes.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("routes.id", ondelete="RESTRICT"), nullable=False
     )
     headsign: Mapped[str] = mapped_column(String(150), nullable=False)
     scheduled_departure: Mapped[datetime] = mapped_column(
@@ -121,7 +129,7 @@ class DisruptionEvent(Base):
             name="ck_disruptions_route_status",
         ),
         CheckConstraint(
-            "summary_source IS NULL OR " + in_list("summary_source", SUMMARY_SOURCES),
+            in_list("summary_source", SUMMARY_SOURCES),
             name="ck_disruptions_summary_source",
         ),
         Index("ix_disruption_events_route_status", "route_id", "status"),
@@ -130,18 +138,22 @@ class DisruptionEvent(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     route_id: Mapped[int] = mapped_column(
-        ForeignKey("routes.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("routes.id", ondelete="RESTRICT"), nullable=False
     )
     affected_stop_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("stops.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("stops.id", ondelete="RESTRICT"), nullable=True
     )
+    affected_trip_id: Mapped[Optional[int]] = mapped_column(
+    ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
+    )
+
     raw_driver_note: Mapped[str] = mapped_column(Text, nullable=False)
     severity: Mapped[str] = mapped_column(String(20), nullable=False, default="minor")
     # What this disruption implies for the route while it is open.
     route_status: Mapped[str] = mapped_column(String(20), nullable=False, default="delayed")
     diversion_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # "ai", "template", or NULL for rows created before this column existed.
-    summary_source: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    summary_source: Mapped[str] = mapped_column(String(20), nullable=False, default="template")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
@@ -152,9 +164,10 @@ class DisruptionEvent(Base):
 
     route: Mapped["Route"] = relationship(back_populates="disruptions")
     affected_stop: Mapped[Optional["Stop"]] = relationship()
+    affected_trip: Mapped[Optional["Trip"]] = relationship()
     alerts: Mapped[list["ServiceAlert"]] = relationship(
         back_populates="disruption",
-        cascade="all, delete-orphan",
+        passive_deletes="all",
         order_by="ServiceAlert.id.desc()",
     )
 
@@ -162,6 +175,7 @@ class DisruptionEvent(Base):
 class ServiceAlert(Base):
     __tablename__ = "service_alerts"
     __table_args__ = (
+        CheckConstraint(in_list("mode", MODES), name="ck_alerts_mode"),
         CheckConstraint(in_list("channel", CHANNELS), name="ck_alerts_channel"),
         CheckConstraint(in_list("tone", TONES), name="ck_alerts_tone"),
         CheckConstraint(in_list("status", ALERT_STATUSES), name="ck_alerts_status"),
@@ -181,8 +195,10 @@ class ServiceAlert(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     disruption_id: Mapped[int] = mapped_column(
-        ForeignKey("disruption_events.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("disruption_events.id", ondelete="RESTRICT"), nullable=False
     )
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
     channel: Mapped[str] = mapped_column(String(20), nullable=False)
     tone: Mapped[str] = mapped_column(String(20), nullable=False)
     message_body: Mapped[str] = mapped_column(String(500), nullable=False)

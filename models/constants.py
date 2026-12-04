@@ -4,7 +4,7 @@ Models (CHECK constraints), the state machine, the AI validation layer and the
 migrations all read from here. This module must stay free of third-party imports.
 """
 
-MODES = ("bus", "rail", "tram")
+MODES = ("bus", "rail", "luas")
 ROUTE_STATUSES = ("normal", "delayed", "diverted", "suspended")
 # What a single disruption can imply for its route (never "normal").
 DISRUPTION_ROUTE_STATUSES = ("delayed", "diverted", "suspended")

@@ -95,18 +95,20 @@ def _archive_drafts(db, disruption_id: int) -> None:
     )
 
 
-def _add_drafts(db, disruption_id: int, drafts: dict[str, str], tone: str) -> None:
+def _add_drafts(
+    db, disruption_id: int, mode: str, drafts: dict[str, str], tone: str
+) -> None:
     for channel, message in drafts.items():
         db.add(
             ServiceAlert(
                 disruption_id=disruption_id,
+                mode=mode,
                 channel=channel,
                 tone=tone,
                 message_body=message,
                 status="draft",
             )
         )
-
 
 def _route_has_signage(db, route_id: int) -> bool:
     return bool(
@@ -204,7 +206,7 @@ def create_disruption(route_id: int, affected_stop_id: int | None, raw_note: str
         )
         db.add(disruption)
         db.flush()
-        _add_drafts(db, disruption.id, drafts, tone)
+        _add_drafts(db, disruption.id,route.mode,drafts, tone)
         _recompute_route_status(db, route)
 
         # The event carries no model-generated text: drafts are unreviewed until published.
@@ -245,11 +247,11 @@ def regenerate_alerts(disruption_id: int, tone: str) -> Outcome:
         drafts.pop("signage", None)
 
     with get_write_session() as db:
-        _route, d = _lock_disruption(db, disruption_id)
+        route, d = _lock_disruption(db, disruption_id)
         if d.status != "open":  # resolved while the model was thinking
             raise Conflict("This disruption was resolved while drafts were being generated.")
         _archive_drafts(db, d.id)  # published alerts stay live until superseded by publishing
-        _add_drafts(db, d.id, drafts, tone)
+        _add_drafts(db, d.id, route.mode, drafts, tone)
         return Outcome(d.id, message="New drafts generated.")
 
 
