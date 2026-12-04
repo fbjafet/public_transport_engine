@@ -7,11 +7,9 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 | Tool   | Version or plan | What I used it for            |
 | ------ | --------------- | ----------------------------- |
 | Gemini | Paid / Pro      | Data model, schema            |
-| Gemini | Free            | Check tasks created by Gemini |
+| Claude | Free            | Check tasks created by Gemini |
 
 ## Log entries
-
-Copy the block below for each entry.
 
 ---
 
@@ -35,81 +33,199 @@ Copy the block below for each entry.
 - **Commit:** [$ git commit -m "Add initial schema from data model"]
 
 ---
+### Entry [2]: [2026-12-01]
 
-### Entry [N]: [short title]
-
-- **Date:** [YYYY-MM-DD]
-- **Tool:** [tool and model, if shown]
-- **Task (why I used AI here):** [what you delegated, and why you chose AI for it]
+- **Date:** [2026-12-01]
+- **Tool:** [Gemini, Neon, Medium]
+- **Task (why I used AI here):** [Create my first schema (SQL)]
 - **Prompt (verbatim):**
 
   ```text
-  [paste the exact prompt]
+  Read data-model.md and AGENTS.md.
+
+Create ONE file, schema/001_initial.sql, that builds exactly the tables, fields and rules in
+
+  
+
+data-model.md, using SQLite syntax.
+
+- Do not change any other file.
+- Do not add tables or fields I did not list.
+- Use the delete rule I wrote in docs/data-model.md. If it is missing, STOP and ask me.
+- Store dates as TEXT in YYYY-MM-DD form.
+- Put a short comment on each line that has a rule (NOT NULL, UNIQUE, CHECK, REFERENCES).
+
+After the file, explain each constraint in one line of plain English.
+
+  
+
+Then list any decision you made that I did not specify.
   ```
 
-- **What it produced:** [files changed or created, in one or two lines]
+- **What it produced:** [answers on the table below]
 - **Decision:** Accepted / Modified / Rejected
-- **Why:** [what made you accept, change or throw it away]
-- **What I checked:** [how you verified it: read it field by field, ran tools/check_db.py, ran the tests, restarted the app ...]
-- **Decisions the AI made that I did not specify:** [paste the answer to prompt 05, or "none"]
+- **Why:** [answers on the table below]
+- **What I checked:** [answers on the table below]
+- **Decisions the AI made that I did not specify:** [answers on the table below]
 - **Commit:** [the commit message or hash where this landed]
+___
+## Table related to Entry 2
 
----
+| Decision                                                        | What you chose                                                                                                                                                                                          | What else you could have chosen                                                                                             | Why you chose it                                                                                                                                                                                                           | Risk if it is wrong                                                                                                                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Date & time storage and validation (`001_initial.sql`)**      | Stored `scheduled_departure`, `created_at`, `resolved_at`, and `published_at` as plain `TEXT` with no `CHECK` constraint.                                                                               | Enforced `YYYY-MM-DD` only, or added a `CHECK (... GLOB '____-__-__ __:__:__')` rule for full timestamps.                   | Your prompt asked for `YYYY-MM-DD`, while `data-model.md` and `AGENTS.md` specified `YYYY-MM-DD HH:MM:SS` (and `DEFAULT CURRENT_TIMESTAMP`), so a `YYYY-MM-DD`-only rule would have broken your own examples and defaults. | Invalid text like `"tomorrow"` or `"01/12/2026"` can be saved silently, breaking chronological sorting and failing strict date-format tests.                             |
+| **Table name casing (`001_initial.sql`)**                       | Lowercase table names (`routes`, `stops`, `trips`, `disruption_events`, `service_alerts`).                                                                                                              | Capitalised names matching the section headings (`Routes`, `Stops`, `Trips`).                                               | Matched the entity table, relationships, and `AGENTS.md` naming conventions.                                                                                                                                               | Low risk in SQLite (table names are case-insensitive), unless another tool expects exact case matching.                                                                  |
+| **`CREATE TABLE` vs `IF NOT EXISTS` (`001_initial.sql`)**       | Used `CREATE TABLE` without `IF NOT EXISTS`.                                                                                                                                                            | Used `CREATE TABLE IF NOT EXISTS`.                                                                                          | Numbered migrations run once via `migrate.py`; failing loudly catches accidental re-runs.                                                                                                                                  | Manually running `001_initial.sql` against an already-migrated database will throw an error instead of silently skipping.                                                |
+| **Foreign key placement & `PRAGMA` (`001_initial.sql`)**        | Used inline `REFERENCES` on each column and added `PRAGMA foreign_keys = ON;` at the top of the SQL file.                                                                                               | Table-level `FOREIGN KEY (...) REFERENCES ...` clauses at the bottom, and no `PRAGMA` in the SQL file.                      | Inline `REFERENCES` allowed one short comment per rule line, and the `PRAGMA` protects manual SQLite CLI runs.                                                                                                             | Very low risk; behaves identically in SQLite, though `PRAGMA foreign_keys = ON;` inside a transaction is a no-op under `migrate.py` (which already sets it beforehand).  |
+| **`ON DELETE` and `ON UPDATE` rules (`001_initial.sql`)**       | Followed your `data-model.md` `ON DELETE` rules exactly (`RESTRICT` / `SET NULL`) and left `ON UPDATE` at SQLite's default (`NO ACTION`).                                                               | Explicitly specifying `ON UPDATE CASCADE` or `ON UPDATE RESTRICT`.                                                          | Primary keys are `AUTOINCREMENT` IDs that should never change, and `AGENTS.md` forbids inventing delete behaviours.                                                                                                        | If a parent `id` is ever manually changed, linked child rows will fail a foreign key check rather than updating automatically.                                           |
+| **Database indexes (`001_initial.sql`)**                        | Added no extra `CREATE INDEX` statements.                                                                                                                                                               | Adding indexes on foreign key columns (`route_id`, `affected_stop_id`, `affected_trip_id`, `disruption_id`).                | You asked not to add anything not listed in `data-model.md`.                                                                                                                                                               | Queries filtering by route or disruption will get slower if the database grows to tens of thousands of rows (easily fixed later in a `002_*.sql` migration).             |
+| **Download file location (`001_initial.sql`)**                  | Exported the file as `001_initial.sql` (flat filename).                                                                                                                                                 | Packaging it inside a `schema/` folder in a `.zip`.                                                                         | Direct file download is simpler to inspect and copy.                                                                                                                                                                       | If saved in the project root instead of `schema/001_initial.sql`, `tools/migrate.py` will not find it.                                                                   |
+| **Test `INSERT` targets (Turn 2)**                              | Inserted valid rows into all 4 parent tables (assuming `id = 1`) and tested `routes.route_code` (UNIQUE), `routes.mode = 'ferry'` (CHECK), and `trips.route_id = 999` (FK).                             | Testing different tables/columns or using subqueries instead of hardcoded `1`.                                              | Reused your `data-model.md` examples for clarity.                                                                                                                                                                          | Hardcoded `1` fails if run on a database that already has higher IDs.                                                                                                    |
+| **Function names & return values (`db.py`)**                    | Named functions `create_<singular>`, `get_<singular>`, `list_<plural>`, `update_<singular>`, `delete_<singular>`, returning `lastrowid`, `sqlite3.Row`/`None`, `list[Row]` (`ORDER BY id`), and `bool`. | Returning full rows from `create_*`, sorting newest-first (`ORDER BY created_at DESC`), or raising exceptions on not-found. | Simple, predictable pattern that matches your requirement to return `None` when not found.                                                                                                                                 | Any external code or test expecting different function names, return shapes, or newest-first ordering will need adjusting.                                               |
+| **`created_at` handling (`db.py`)**                             | `create_disruption_event()` omits `created_at` when `None` (so SQLite uses `CURRENT_TIMESTAMP`); `update_disruption_event()` never overwrites `created_at`.                                             | Always requiring `created_at` from Python or allowing edits to `created_at`.                                                | Preserves the original audit timestamp automatically.                                                                                                                                                                      | Dispatchers cannot backdate or edit `created_at` through the edit form.                                                                                                  |
+| **Connection lifecycle (`db.py`)**                              | Opened and closed a connection inside every function using `with conn:` and `try ... finally: conn.close()`.                                                                                            | Sharing one connection per Flask request using `flask.g`.                                                                   | Keeps `db.py` completely independent of Flask so it works identically in scripts and `unittest`/`pytest`.                                                                                                                  | Slightly more overhead on pages that make several queries (like the dashboard), though negligible for SQLite at this scale.                                              |
+| **Error handling in `db.py` vs `app.py`**                       | Let `sqlite3.IntegrityError` bubble out of `db.py`; caught `IntegrityError` and `ValueError` in `app.py`, returning HTTP `400` and a plain-English message rendered directly in the page.               | Catching errors inside `db.py`, or using Flask `flash()` with `SECRET_KEY` and redirecting.                                 | Follows `AGENTS.md` (friendly message on the form, no crashes, no secrets in code).                                                                                                                                        | Error translation relies on matching SQLite error message text (`"UNIQUE constraint failed"`, etc.), and `400` form re-renders do not use the Post/Redirect/Get pattern. |
+| **Blank & numeric form inputs (`app.py`)**                      | Converted blank strings to `None` (`clean_text`) and parsed integers/floats in Python (`parse_int`, `parse_float`).                                                                                     | Passing raw form strings straight to SQLite.                                                                                | SQLite's flexible typing would otherwise accept `"abc"` inside an `INTEGER` or `REAL` column; converting blanks to `None` ensures `NOT NULL` and `NULL` work properly.                                                     | Rejects inputs with extra formatting (like `"10 min"` in `delay_minutes`) before they reach the database.                                                                |
+| **HTML templates & file structure (`app.py`)**                  | Put all HTML and CSS inline in `app.py` using `render_template_string`.                                                                                                                                 | Creating a `templates/` folder with separate `.html` files (`base.html`, `routes.html`, etc.).                              | Kept everything in one file so you could drop `app.py` in and run it immediately without creating extra folders.                                                                                                           | `app.py` is long (~700 lines) and harder to style or maintain as the UI grows.                                                                                           |
+| **URL paths (`app.py`)**                                        | Used `/routes`, `/stops`, `/trips`, `/disruptions`, and `/alerts`.                                                                                                                                      | Using `/disruption_events` and `/service_alerts` to match exact table names.                                                | Shorter, cleaner URLs for browser navigation.                                                                                                                                                                              | Any links or tests expecting `/disruption_events` or `/service_alerts` will get a `404`.                                                                                 |
+| **Access control & delete confirmation (`app.py`)**             | Built all five CRUD sections with no login/roles and immediate `POST` delete buttons (no confirmation prompt).                                                                                          | Adding dispatcher login, a separate read-only commuter page, and a JavaScript confirmation dialog before deleting.          | You did not ask for authentication or a commuter portal yet, and `AGENTS.md` says not to add unrequested features.                                                                                                         | Anyone who can reach the app can edit or delete data, and one accidental click deletes a record (unless blocked by `ON DELETE RESTRICT`).                                |
+| **Debug mode (`app.py`)**                                       | Set `app.run(debug=True)` under `if __name__ == "__main__":`.                                                                                                                                           | `debug=False` or reading `FLASK_DEBUG` from an environment variable.                                                        | Convenient for local development and auto-reloading.                                                                                                                                                                       | Never safe to expose publicly; must be turned off before any production deployment.                                                                                      |
+| **Libraries used (`db.py`, `app.py`)**                          | Used only Python standard library (`os`, `sqlite3`) in `db.py`, and `flask` + `sqlite3` in `app.py`.                                                                                                    | Adding SQLAlchemy, WTForms, or Flask-WTF.                                                                                   | Explicitly required by `AGENTS.md` (no ORM, no new libraries).                                                                                                                                                             | No built-in CSRF token protection on forms without adding a form/CSRF library or writing one manually.                                                                   |
+| **Nothing removed or rewritten (`app.db`, `migrate.py`, etc.)** | Left `app.db`, `migrate.py`, `001_initial.sql`, `data-model.md`, and `AGENTS.md` untouched (verified `trips` in `app.db` was already empty with 0 FK violations).                                       | Running `VACUUM` on `app.db` or rewriting `app.db` to clear leftover deleted bytes.                                         | Followed your rule not to modify files you didn't ask to change, and no broken row actually existed in `trips`.                                                                                                            | None — `app.db` is clean and passes `PRAGMA foreign_key_check`.                                                                                                          |
 
-### Entry [N]: [short title]
+___
 
-- **Date:** [YYYY-MM-DD]
-- **Tool:** [tool and model, if shown]
-- **Task (why I used AI here):** [what you delegated, and why you chose AI for it]
+### Entry [3]: [Reviewing and modifying database]
+
+- **Date:** [2026-12-02]
+- **Tool:** [Gemini, Neon, Medium]
+- **Task (why I used AI here):** [Review of my already built DB to adapt login screen on my app]
 - **Prompt (verbatim):**
 
   ```text
-  [paste the exact prompt]
+  Read AGENTS.md, data-model.md and 001_initial.sql. Then look at how my app currently stores its data: app.db
+
+  
+
+Make my app store its data in the SQLite database instead:
+
+1. Create db.py with a get_connection() function that opens the database file (path from the environment variable DATABASE_PATH, default app.db), sets row_factory to sqlite3. Row, and runs PRAGMA foreign_keys = ON. Every database access in the app must use this function.
+2. In db.py, write simple functions to create, read, list, update and delete [MY MAIN ENTITIES]. Use ? placeholders for every value, e.g. conn.execute("SELECT * FROM loan WHERE id = ?", (loan_id,)) Never build SQL with f-strings, .format(), % or +.
+
+3. When something is not found, the function returns None, and the route returns a 404 page.
+
+4. When the database rejects data (sqlite3.IntegrityError), show a friendly message on the form instead of crashing.
+
+5. Remove any Python lists or dictionaries that were holding app data.
+
+6. Do not create or change tables: the schema is managed by migrate.py.
+
+7. Do not rewrite files or features I did not mention. Do not add new libraries.
+
+  
+
+When you are done, list every file you changed and what you changed in each, in plain English.
+
+  
+
+Then list any decision you made that I did not specify.
   ```
 
-- **What it produced:** [files changed or created, in one or two lines]
+- **What it produced:** [answers on the table below]
 - **Decision:** Accepted / Modified / Rejected
-- **Why:** [what made you accept, change or throw it away]
-- **What I checked:** [how you verified it: read it field by field, ran tools/check_db.py, ran the tests, restarted the app ...]
-- **Decisions the AI made that I did not specify:** [paste the answer to prompt 05, or "none"]
+- **Why:** [answers on the table below]
+- **What I checked:** [answers on the table below]
+- **Decisions the AI made that I did not specify:** [answers on the table below]
 - **Commit:** [the commit message or hash where this landed]
 
 ---
-### Entry [N]: [short title]
+## Table related to Entry 3
 
-- **Date:** [YYYY-MM-DD]
-- **Tool:** [tool and model, if shown]
-- **Task (why I used AI here):** [what you delegated, and why you chose AI for it]
+| Decision | What you chose | What else you could have chosen | Why you chose it | Risk if it is wrong |
+| --- | --- | --- | --- | --- |
+| **Migration file name and location** | `schema/002_template_support.sql` | A different descriptive name (e.g., `002_add_users_and_route_stops.sql`) or splitting into separate `002` and `003` migrations | Matched the `schema/00N_description.sql` pattern in `AGENTS.md` and grouped all template-alignment changes into one step | Minor; harder to roll back or track `users` separately from `route_stops` if you later want only one of them |
+| **`ON DELETE` behaviour on `route_stops`** | `ON DELETE RESTRICT` on both `route_id` and `stop_id` | `ON DELETE CASCADE` (auto-delete route-stop links when a route or stop is deleted) | Matched your existing `RESTRICT` rules on `routes` and `stops` | High; `AGENTS.md` states delete behaviour is your business decision, and `RESTRICT` blocks deleting a route until every link in `route_stops` is manually removed first |
+| **Third transport mode (`luas` vs `tram`)** | Kept `'luas'` in the schema and `app.py` | Adding a migration to change `'luas'` to `'tram'` to match `constants.py` and `seed_data.py` | `001_initial.sql` cannot be edited once applied, and `data-model.md` specifies `'luas'` | Any code or seed script that inserts `'tram'` will fail with a SQLite `CHECK` constraint error |
+| **`users` table columns, types, limits, and defaults** | `id` (`INTEGER PK AUTOINCREMENT`), `username` (`TEXT UNIQUE`, max 80 chars), `password_hash` (`TEXT NOT NULL`), `role` (`TEXT DEFAULT 'viewer'`, `CHECK` `'dispatcher'`/`'viewer'`), `is_active` (`INTEGER DEFAULT 1`, `CHECK` `0`/`1`) | Allowing longer usernames, more roles (e.g., `'admin'`), or adding `created_at` / email columns | Matched `auth.py`, `login.html` (`maxlength="80"`), `constants.py` (`USER_ROLES`), and SQLite boolean conventions in `AGENTS.md` | If you later need extra user fields or roles, you will need another migration file |
+| **`route_stops` primary key and sequence limits** | Composite primary key `(route_id, stop_id)`, `stop_sequence INTEGER NOT NULL CHECK (stop_sequence >= 1)`, and `UNIQUE (route_id, stop_sequence)` | An `id` autoincrement column, allowing `stop_sequence = 0`, or allowing a stop to appear twice on a loop route | Prevented duplicate stop positions and invalid sequence numbers while matching `seed_data.py` | Loop routes that visit the same stop twice (outbound and inbound) will be rejected by the composite primary key |
+| **New `disruption_events` columns and defaults** | Added `route_status` (`TEXT NOT NULL DEFAULT 'delayed'`, `CHECK` `'delayed'`/`'diverted'`/`'suspended'`) and `summary_source` (`TEXT NOT NULL DEFAULT 'template'`, `CHECK` `'ai'`/`'template'`) | Making them nullable (`NULL`) with no default | SQLite `ALTER TABLE ... ADD COLUMN NOT NULL` requires a default so existing rows in `app.db` migrate cleanly, and values matched `constants.py` | Existing disruption rows automatically get `'delayed'` and `'template'`, which may not reflect their actual history |
+| **Published-alert uniqueness index** | Partial unique index `uq_service_alerts_one_published_per_channel` on `(disruption_id, channel) WHERE status = 'published'` | Enforcing one published alert per channel only in Python code | Matched the rule documented in `disruption_service.py` and kept constraints in the database per `AGENTS.md` | If you ever want two simultaneous published alerts on the same channel for one disruption, SQLite will reject the second one |
+| **`service_alerts.mode` requirement** | Kept `mode` as `NOT NULL` in `db.py` | Creating a migration to make `mode` optional so it matches `disruption_service.py` | Preserved `001_initial.sql` without recreating the `service_alerts` table | Callers adapted from `disruption_service.py` must remember to pass `mode` or SQLite will raise `IntegrityError` |
+| **New `db.py` function names and return values** | Added 16 helper functions (e.g., `get_user_by_username`, `list_routes_with_stop_counts`, `list_stops_with_route_ids` using `GROUP_CONCAT`, `publish_service_alert`, `resolve_disruption_event`) returning `sqlite3.Row`, `None`, or `bool` | Keeping `db.py` strictly to 5 basic CRUD functions per entity | Supported the queries used in `auth.py`, `dashboard.py`, `disruptions.py`, and `disruption_service.py` using parameterised `sqlite3` | Extra unused functions add slightly more code to maintain if you only ever use `app.py` |
+| **Mermaid ER diagram formatting and fixes** | Added `(ON DELETE ...)` to relationship labels, added `"unique per route_id"` note on `stop_sequence`, left `USERS` standalone, and split two merged lines in `SERVICE_ALERTS` | Leaving delete rules out of the diagram or keeping the original typos | Kept delete rules visible in Mermaid and fixed syntax errors that stopped the diagram from rendering | None functionally; purely documentation |
+| **Password hashing library** | Used `werkzeug.security` (`check_password_hash` / `generate_password_hash`) | Python's built-in `hashlib.scrypt` or `bcrypt` | Already installed as part of Flask (no new libraries added) and matched `auth.py` | Low; standard Flask choice, though hashes are tied to Werkzeug's format |
+| **`SECRET_KEY` configuration** | Required `os.environ["SECRET_KEY"]` directly at startup | Falling back to a dev key or reading from a `.env` file | Followed `AGENTS.md` rule against secrets in `.py` files | Running `python app.py` crashes immediately with `KeyError` if you forget `export SECRET_KEY=...` |
+| **Session storage and username handling** | Stored `session["user_id"]`, cleared session on login/logout, and stripped + lowercased usernames | Also storing a password hash fingerprint (`session["pw"]`) like `auth.py`, or keeping usernames case-sensitive | Kept `app.py` simple and beginner-readable while preventing session fixation and accidental case typos | If a user's password is changed while they are signed in, their old session stays valid until logout or deactivation |
+| **Route protection scope** | Protected every route except `/login` via `@app.before_request` | Allowing commuters to view `/` and `/routes` without signing in | Matched your request for a login page on `app.py` and mirrored `auth.py`'s sign-in gate | Commuters cannot view route updates without having a `viewer` account |
+| **Login error handling and omitted security features** | Returned HTTP `401` with `"Invalid username or password."`; did **not** port CSRF tokens, login rate-limiting, timing-attack dummy hash, or `?next=` redirects from `auth.py` | Porting all security controls from `auth.py` into `app.py` | Kept `app.py` simple and free of extra dependencies or unattached helper modules (`app.security`) | Leaving out CSRF protection and rate-limiting is unsafe if you deploy the app publicly on the internet |
+| **Role restriction enforcement and error page** | Centralised `DISPATCHER_ONLY_ENDPOINTS` (all 15 `new`/`edit`/`delete` routes) in `require_login()`, returning HTTP `403` (`forbidden_page()`) and hiding Add/Edit/Delete buttons in the UI | Redirecting viewers to `/` with a flash message, or allowing viewers to log disruptions | Guaranteed both UI hiding and server-side blocking for all write actions in one place | If you add a new write route later and forget to add its name to `DISPATCHER_ONLY_ENDPOINTS`, viewers could access it |
+| **Files left untouched / overwritten recovery** | Left `base.html` and the 7 other Jinja templates untouched; restored the accidentally overwritten CRUD routes in `app.py` from your earlier attachment | Migrating `app.py` to render `base.html` and the other template files | Followed your instruction to keep option 1 (the standalone `app.py`) and not rewrite unmentioned files | The 8 HTML files in `templates/` and blueprint `.py` files remain in your repo unused by `app.py`, which can cause confusion later |
+
+___
+
+### Entry [4]: [DB tests]
+
+- **Date:** [2026-12-02]
+- **Tool:** [Gemini, Neon, Medium]
+- **Task (why I used AI here):** [Running tests on my recently created DB to check and change mistakes]
 - **Prompt (verbatim):**
 
   ```text
-  [paste the exact prompt]
+  Read files attached.
+
+Write tests in tests/test_constraints.py using Python's built-in unittest (they must also run with pytest). Each test must create a fresh temporary database by running the files in schema/ (sql files are stored in this path) in number order, and must never touch app.db.
+
+Write one test for EACH of these, each one trying to put BAD data in and checking it is REJECTED:
+
+- a duplicate value in a UNIQUE field
+- a value that breaks a CHECK rule
+- a missing value in a required (NOT NULL) field
+- a row pointing at a [PARENT] that does not exist (foreign key), using db.get_connection() my delete rule: [RESTRICT: deleting a parent with children is blocked / CASCADE: the children are deleted too / SET NULL: the children's link is emptied]
+- Also write:
+- one test that saves a record, closes the connection, opens the file again and finds it
+- one test that asking for an id that does not exist returns None (not an error)
+
+  
+
+Do not change my app, db.py or the schema to make a test pass. If a test fails, tell me why.
+
+  
+
+Tell me the exact command to run the tests on [Windows (using Git Bash) / Mac].
+
+  
+
+Then list any decision you made that I did not specify.
   ```
 
-- **What it produced:** [files changed or created, in one or two lines]
+- **What it produced:** [answers on the table below]
 - **Decision:** Accepted / Modified / Rejected
-- **Why:** [what made you accept, change or throw it away]
-- **What I checked:** [how you verified it: read it field by field, ran tools/check_db.py, ran the tests, restarted the app ...]
-- **Decisions the AI made that I did not specify:** [paste the answer to prompt 05, or "none"]
+- **Why:** [answers on the table below]
+- **What I checked:** [answers on the table below]
+- **Decisions the AI made that I did not specify:** [answers on the table below]
 - **Commit:** [the commit message or hash where this landed]
 
----
-### Entry [N]: [short title]
+___
 
-- **Date:** [YYYY-MM-DD]
-- **Tool:** [tool and model, if shown]
-- **Task (why I used AI here):** [what you delegated, and why you chose AI for it]
-- **Prompt (verbatim):**
+## Table related to Entry 4
 
-  ```text
-  [paste the exact prompt]
-  ```
+| Decision | What you chose | What else you could have chosen | Why you chose it | Risk if it is wrong |
+| :--- | :--- | :--- | :--- | :--- |
+| **Test class and method names** | `TestDatabaseConstraints` and descriptive names like `test_rejects_duplicate_unique_value` | Shorter names (e.g., `test_unique`) or separate classes per table | Makes test output easy to read when running with `-v` | Low — purely cosmetic; easy to rename anytime |
+| **Libraries used** | Python standard library only (`unittest`, `sqlite3`, `tempfile`, `os`, `pathlib`) | Third-party helpers like `pytest` fixtures (`tmp_path`, `monkeypatch`) | Required to run under both built-in `unittest` and `pytest` with zero extra installs | Very low — standard library modules are always available |
+| **Temporary database setup** | `tempfile.TemporaryDirectory()` with a `test.db` file, swapping `os.environ["DATABASE_PATH"]` in `setUp` and restoring it in `tearDown` | `tempfile.NamedTemporaryFile(delete=False)` or passing a custom path into `db.py` | Avoids editing `db.py`, works cleanly on Windows (where open temp files can cause permission errors), and guarantees `app.db` is never touched | Low — if a test crashes hard before `tearDown`, `DATABASE_PATH` stays pointed at the temp folder for that process |
+| **How `schema/` files are applied** | Sorted `.sql` files alphabetically by filename and ran them with `conn.executescript()` | Calling `tools/migrate.py` via `subprocess` or importing it | Directly follows your instruction to run the `.sql` files in `schema/` in number order without depending on `tools/migrate.py` | Medium — if `tools/migrate.py` does extra work (like creating a migrations tracking table), these tests won't catch bugs in `migrate.py` |
+| **Error handling for missing schema files** | Raised `FileNotFoundError` in `setUp` if `schema/` contains no `.sql` files | Letting the tests run against an empty database and fail with `OperationalError: no such table` | Gives an immediate, clear reason if the test is run from the wrong folder or `schema/` is empty | Very low — only triggers if `schema/` is missing or empty |
+| **Expected error type for bad data** | Asserted `sqlite3.IntegrityError` for all constraint failures | Asserting the broader `sqlite3.Error` | `IntegrityError` specifically confirms a database constraint (`UNIQUE`, `CHECK`, `NOT NULL`, `FOREIGN KEY`) blocked the write | Low — if a future schema trigger raises a custom `DatabaseError`, the assertion would need updating |
+| **Table/field for `UNIQUE` test** | `routes.route_code` (duplicate `"46A"`) | `stops.stop_code`, `users.username`, `route_stops`, or the published-alert partial unique index | `routes` is a core table with no parent dependencies, keeping the test simple | Low — only verifies `UNIQUE` on `routes`, not on the other tables |
+| **Table/field/value for `CHECK` test** | `routes.mode` with `"ferry"` | `stops.latitude` out of range, negative `trips.delay_minutes`, invalid `status`, etc. | Simple, readable example that clearly violates `mode IN ('bus', 'rail', 'luas')` | Low — other `CHECK` rules across the schema are not individually tested |
+| **Table/field for `NOT NULL` test** | `routes.name` with `None` | Any other required column (e.g., `disruption_events.raw_driver_note`) | Keeps the test minimal with no parent rows needed | Low — other `NOT NULL` columns are not individually tested |
+| **Table/field/value for Foreign Key test** | `trips.route_id` with `9999` using raw SQL via `db.get_connection()` | `db.create_trip(9999, ...)` or another child table like `service_alerts` | Directly matched your instruction to use `db.get_connection()` to prove `PRAGMA foreign_keys = ON` is active | Very low — `9999` is guaranteed not to exist in a fresh database |
+| **Delete rules (`ON DELETE`) tested** | Wrote two tests: `RESTRICT` (`routes` with `trips`) and `SET NULL` (`trips` linked to `disruption_events`) | Writing only one delete test, or writing five tests covering every `RESTRICT` rule (`stops`, `disruption_events -> service_alerts`, `route_stops`) | Your data model uses both `RESTRICT` and `SET NULL`, so testing one of each verifies both behaviours without bloating the file | Medium — `RESTRICT` on `stops`, `disruption_events -> service_alerts`, and `route_stops` are not explicitly verified by tests yet |
+| **Persistence test implementation** | Raw SQL `INSERT` on `routes`, close `conn1`, open `conn2`, raw SQL `SELECT` | Using `db.create_route()` and `db.get_route()` | Explicitly proves the connection is closed and reopened at the SQLite level | Very low — tests the exact same database file and `get_connection()` function |
+| **Missing-ID test implementation** | `db.get_route(9999)` | `db.get_stop(9999)`, `db.get_trip(9999)`, `db.get_user(9999)`, etc. | Clean, direct check of the `get_*` pattern in `db.py` | Low — assumes the other `get_*` functions in `db.py` behave the same way |
+| **File location** | `tests/test_constraints.py` | None — you specified this exact path | Followed your instruction | None |
+| **Data types, limits, default values, `ON DELETE` definitions, removals/rewrites** | Made **no** changes to `app`, `db.py`, or `schema/`; removed or rewrote nothing | N/A | Followed your instruction not to modify existing files | None |
 
-- **What it produced:** [files changed or created, in one or two lines]
-- **Decision:** Accepted / Modified / Rejected
-- **Why:** [what made you accept, change or throw it away]
-- **What I checked:** [how you verified it: read it field by field, ran tools/check_db.py, ran the tests, restarted the app ...]
-- **Decisions the AI made that I did not specify:** [paste the answer to prompt 05, or "none"]
-- **Commit:** [the commit message or hash where this landed]
+___
 
----
