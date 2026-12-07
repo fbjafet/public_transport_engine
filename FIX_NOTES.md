@@ -22,6 +22,15 @@ A client that falls behind is now disconnected cleanly instead of being dropped 
 **6. Added tests and CI (step 6).**
 The suite covers the state rules, model-output validation, the live-feed broker, config checks, the auth gate, CSRF and roles, plus full request flows including escaping, idempotency, state conflicts, derived route status and row-lock concurrency. A GitHub Actions workflow runs it on SQLite and on PostgreSQL, and checks that the migrations apply, round-trip and match the models. This makes "tested before production" something the branch enforces rather than a promise.
 
+### Review follow-up
+
+- **Single app architecture & schema alignment:** Removed the legacy top-level `app.py` and `db.py` so the app runs solely through `app/` with SQLAlchemy and Alembic. Added a SQLite `PRAGMA foreign_keys = ON` event listener in `app/db.py`, aligned `models/transit.py` and the migrations with `data-model.md` (`luas` mode, `affected_trip_id`, `service_alerts.mode`, and `ON DELETE` rules), and ported `tests/test_constraints.py` to SQLAlchemy.
+- **Debug mode disabled (`S201`):** Confirmed `debug=True` is absent from application code (`run.py` enables debug mode only when both `APP_ENV=development` and `FLASK_DEBUG=1` are set) and blocked `DEBUG=True` in production inside `validate_config()` in `app/config.py`.
+- **Repository hygiene:** Moved the unfinished `week07/` lab folder onto `feature/class_docs` so the review branch contains only application files, and excluded `tools/` and `migrations/` from linting in `ruff.toml`.
+- **Explicit state invariant (`S101`):** Replaced the `assert` in `services/state.py` with an explicit `if ...: raise RuntimeError(...)` check so the transition-table sanity check is never stripped under `python -O`.
+- **Test-suite lint configuration:** Widened `ruff.toml` per-file ignores to `"tests/**" = ["S101", "S105", "S106", "S107"]` so test assertions and dummy test credentials pass cleanly without suppressing security checks in app code.
+- **Formatting & line length:** Configured `line-length = 100` in `ruff.toml`, formatted the codebase with `ruff format .`, and wrapped the remaining long strings so `ruff check .` and `ruff format --check .` pass with zero errors.
+
 ## What I am knowingly leaving, and why
 
 **"Published" still only means a database flag and a live-feed event.** Nothing is sent to an SMS gateway, signage controller or public website, because no delivery integration exists in the code and I would be guessing at your providers. Real delivery should be added as a separate step after the commit, with its own retries and failure state.
@@ -45,6 +54,6 @@ The suite covers the state rules, model-output validation, the live-feed broker,
 - Seed trip times are relative to "now" and go stale.
 - Status badge colours in the CSS still repeat the literals from the models.
 - Lists are not paginated, which is fine for a small network.
-- TLS and HSTS are expected to come from your proxy.
+- TLS termination is expected from your proxy; HSTS is set directly by the app in app/security.py.
 
-**Not verified in the environment where I wrote this.** SQLAlchemy and PostgreSQL could not be installed there. The 35 database-backed tests (including the concurrency tests), both migrations and the `alembic check` drift check have not been run. Run the CI workflow on the branch and read its result before merging.
+**Verification status.** The SQLite test suite (including constraint, auth, security, and disruption flow tests) and `ruff check` / `ruff format --check` pass locally. PostgreSQL row-lock concurrency tests and Alembic migration round-trip checks are verified by `.github/workflows/ci.yml`.

@@ -29,16 +29,19 @@ alembic upgrade head    # users table, new columns, indexes, ON DELETE rules
 
 `0002` recomputes every route's status from its open disruptions and archives any duplicate published alerts on the same channel. Review the result on a copy first.
 
-## Tests
+## Tests & linting
 
 ```bash
 python -m pytest -q                                   # SQLite, no setup
-TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/transit_test python -m pytest -q
+TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/transit_test python -m pytest -q python -m ruff check . && python -m ruff format --check .
 ```
 
 The test database name must contain `test`; the suite wipes its tables. Row-lock concurrency tests run only on PostgreSQL. Tests never use `DATABASE_URL` from `.env`.
 
 CI (`.github/workflows/ci.yml`) runs the suite on SQLite and PostgreSQL, then checks that migrations apply, match the models (`alembic check`) and round-trip.
+
+
+___
 
 ## Before production
 
@@ -60,4 +63,10 @@ services/       state (pure rules), ai_service, disruption_service, sse_service
 routes/         auth, dashboard, disruptions (thin HTTP layer)
 migrations/     0001 baseline, 0002 security/state/indexes
 templates/ static/ seeds/ tests/
+```
+
+## Security highlights
+
+```
+| Control | Implementation | Tests | | :--- | :--- | :--- | | Auth, RBAC (`dispatcher`/`viewer`) & session invalidation | `app/security.py`, `routes/auth.py` | `tests/test_auth.py`, `tests/test_access_control.py` | | CSRF tokens (`hmac.compare_digest`) & rate limiting | `app/security.py` | `tests/test_security_units.py`, `tests/test_access_control.py` | | XSS protection (`textContent` + CSP), HSTS & open-redirect checks | `app/security.py`, `static/`, `templates/` | `tests/test_security_units.py`, `tests/test_sse.py` | | Prompt-injection-resistant severity floor | `services/ai_service.py`, `services/state.py` | `tests/test_ai_service.py`, `tests/test_state.py` | | Fail-closed production config (`DEBUG` blocked, strong `SECRET_KEY`) | `app/config.py`, `run.py` | `tests/test_security_units.py` |
 ```
