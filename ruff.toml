@@ -1,3 +1,6 @@
+# Helper scripts are not part of the application
+extend-exclude = ["tools"]
+
 # Which rule families Ruff should check
 [lint]
 select = ["E", "F", "I", "B", "S"]
