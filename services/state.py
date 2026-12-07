@@ -27,7 +27,8 @@ ALERT_TRANSITIONS = {
     "published": {"archived"},
     "archived": set(),
 }
-assert set(ALERT_TRANSITIONS) == set(ALERT_STATUSES)
+if set(ALERT_TRANSITIONS) != set(ALERT_STATUSES):
+    raise RuntimeError("ALERT_TRANSITIONS and ALERT_STATUSES are out of sync")
 
 
 def worst_route_status(statuses: Iterable[str]) -> str:
