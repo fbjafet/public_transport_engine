@@ -21,17 +21,20 @@ def test_max_severity():
     assert max_severity("major", "minor") == "major"
 
 
-@pytest.mark.parametrize("severity,given,expected", [
-    ("minor", "suspended", "delayed"),
-    ("minor", "normal", "delayed"),
-    ("minor", None, "delayed"),
-    ("minor", "free text", "delayed"),
-    ("major", "suspended", "diverted"),
-    ("major", "delayed", "delayed"),
-    ("critical", "delayed", "diverted"),
-    ("critical", "suspended", "suspended"),
-    ("critical", None, "suspended"),
-])
+@pytest.mark.parametrize(
+    "severity,given,expected",
+    [
+        ("minor", "suspended", "delayed"),
+        ("minor", "normal", "delayed"),
+        ("minor", None, "delayed"),
+        ("minor", "free text", "delayed"),
+        ("major", "suspended", "diverted"),
+        ("major", "delayed", "delayed"),
+        ("critical", "delayed", "diverted"),
+        ("critical", "suspended", "suspended"),
+        ("critical", None, "suspended"),
+    ],
+)
 def test_clamp_route_status(severity, given, expected):
     assert clamp_route_status(severity, given) == expected
     assert expected in ALLOWED_ROUTE_STATUS[severity]

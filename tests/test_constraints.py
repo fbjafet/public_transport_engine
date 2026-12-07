@@ -7,7 +7,7 @@ from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_write_session
-from models.transit import DisruptionEvent, Route, ServiceAlert, Stop, Trip, route_stops
+from models.transit import DisruptionEvent, Route, ServiceAlert, Stop, Trip
 
 pytestmark = pytest.mark.db
 

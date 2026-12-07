@@ -1,4 +1,5 @@
 """Shared test helpers (no side effects on import)."""
+
 import re
 
 CSRF_RE = re.compile(r'name="csrf_token" value="([^"]+)"')

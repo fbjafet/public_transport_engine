@@ -1,8 +1,9 @@
 """Flask CLI: user management.
 
-    flask --app run create-user alice --role dispatcher
-    flask --app run set-password alice
+flask --app run create-user alice --role dispatcher
+flask --app run set-password alice
 """
+
 import re
 
 import click
@@ -23,7 +24,9 @@ def _check_password(password: str) -> None:
 
 @click.command("create-user")
 @click.argument("username")
-@click.option("--role", type=click.Choice(["dispatcher", "viewer"]), default="viewer", show_default=True)
+@click.option(
+    "--role", type=click.Choice(["dispatcher", "viewer"]), default="viewer", show_default=True
+)
 @click.password_option(confirmation_prompt=True)
 def create_user(username: str, role: str, password: str) -> None:
     """Create a user. Dispatchers can change data; viewers are read-only."""

@@ -12,9 +12,8 @@ class Base(DeclarativeBase):
 
 
 if not Config.DATABASE_URL:
-    raise RuntimeError(
-        "DATABASE_URL is not set. Set it in the environment (see .env.example)."
-    )
+    raise RuntimeError("DATABASE_URL is not set. Set it in the environment (see .env.example).")
+
 
 def _enable_sqlite_foreign_keys(engine) -> None:
     if engine.dialect.name != "sqlite":
@@ -26,6 +25,7 @@ def _enable_sqlite_foreign_keys(engine) -> None:
         cursor.execute("PRAGMA foreign_keys = ON")
         cursor.close()
 
+
 write_engine = create_engine(Config.DATABASE_URL, pool_pre_ping=True)
 _enable_sqlite_foreign_keys(write_engine)
 # Reuse the same engine (and pool) when there is no separate replica.
@@ -35,12 +35,8 @@ else:
     read_engine = create_engine(Config.READ_REPLICA_URL, pool_pre_ping=True)
     _enable_sqlite_foreign_keys(read_engine)
 
-WriteSessionLocal = sessionmaker(
-    bind=write_engine, autoflush=False, expire_on_commit=False
-)
-ReadSessionLocal = sessionmaker(
-    bind=read_engine, autoflush=False, expire_on_commit=False
-)
+WriteSessionLocal = sessionmaker(bind=write_engine, autoflush=False, expire_on_commit=False)
+ReadSessionLocal = sessionmaker(bind=read_engine, autoflush=False, expire_on_commit=False)
 
 
 @contextmanager

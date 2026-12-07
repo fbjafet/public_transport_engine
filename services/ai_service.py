@@ -5,6 +5,7 @@ with a deterministic template, and nothing reaches passengers without a
 dispatcher publishing it. These functions never touch the database, so callers
 must run them outside any open transaction.
 """
+
 import json
 import logging
 import re
@@ -109,7 +110,9 @@ def _call_llm(system_prompt: str, user_prompt: str) -> dict[str, Any] | None:
         return None
 
     if not isinstance(parsed, dict):
-        log.warning("LLM returned %s instead of a JSON object; using fallback", type(parsed).__name__)
+        log.warning(
+            "LLM returned %s instead of a JSON object; using fallback", type(parsed).__name__
+        )
         return None
     return parsed
 
@@ -281,9 +284,7 @@ def _fallback_drafts(
             f"{summary} Thank you for your patience.",
             LIMITS["web"],
         ),
-        "sms": fit(
-            f"Update {route_code}: {severity} disruption{location}. {lead}", LIMITS["sms"]
-        ),
+        "sms": fit(f"Update {route_code}: {severity} disruption{location}. {lead}", LIMITS["sms"]),
         "signage": fit(
             f"{route_code} UPDATE: DELAYS/DIVERSION{location.upper()} — ALLOW EXTRA TIME",
             LIMITS["signage"],

@@ -5,6 +5,7 @@ Alert:       draft -> published -> archived        (draft -> archived also allow
 Route status is never set directly: it is the worst route_status of the route's
 open disruptions, or "normal" when there are none.
 """
+
 from typing import Iterable
 
 from models.constants import ALERT_STATUSES, SEVERITIES

@@ -47,12 +47,17 @@ def alerts_of(disruption_id):
     from models.transit import ServiceAlert
 
     with get_primary_session() as db:
-        return db.scalars(select(ServiceAlert).where(ServiceAlert.disruption_id == disruption_id)
-                          .order_by(ServiceAlert.id)).all()
+        return db.scalars(
+            select(ServiceAlert)
+            .where(ServiceAlert.disruption_id == disruption_id)
+            .order_by(ServiceAlert.id)
+        ).all()
 
 
 def draft_id(disruption_id, channel="web"):
-    return next(a.id for a in alerts_of(disruption_id) if a.channel == channel and a.status == "draft")
+    return next(
+        a.id for a in alerts_of(disruption_id) if a.channel == channel and a.status == "draft"
+    )
 
 
 # ---- creation -------------------------------------------------------------------------
@@ -81,12 +86,21 @@ def test_stop_must_belong_to_the_route(login, world, client):
 
 def test_unknown_stop_and_route_are_rejected(login, world, client):
     login()
-    data = {"csrf_token": token(client), "route_id": world["r1"], "affected_stop_id": 99999,
-            "raw_driver_note": "x"}
+    data = {
+        "csrf_token": token(client),
+        "route_id": world["r1"],
+        "affected_stop_id": 99999,
+        "raw_driver_note": "x",
+    }
     assert client.post("/disruptions", data=data).status_code == 400
     data = {"csrf_token": token(client), "route_id": 99999, "raw_driver_note": "x"}
     assert client.post("/disruptions", data=data).status_code == 404
-    assert client.post("/disruptions", data={"csrf_token": token(client), "raw_driver_note": "x"}).status_code == 400
+    assert (
+        client.post(
+            "/disruptions", data={"csrf_token": token(client), "raw_driver_note": "x"}
+        ).status_code
+        == 400
+    )
 
 
 def test_empty_and_overlong_notes_are_rejected(login, world, client):
@@ -136,8 +150,15 @@ def test_event_for_a_new_disruption_carries_no_model_text(login, world, client):
 # ---- LLM handling ---------------------------------------------------------------------
 def test_garbage_llm_output_does_not_cause_a_500(login, world, client, fake_llm):
     fake_llm.responder = staticmethod(
-        lambda s, u: {"severity": "minor", "route_status": "normal", "diversion_summary": None,
-                      "web": 5, "sms": None, "signage": "x" * 999})
+        lambda s, u: {
+            "severity": "minor",
+            "route_status": "normal",
+            "diversion_summary": None,
+            "web": 5,
+            "sms": None,
+            "signage": "x" * 999,
+        }
+    )
     login()
     d = did(create(client, world))
     assert route_status(world) == "delayed"
@@ -145,7 +166,9 @@ def test_garbage_llm_output_does_not_cause_a_500(login, world, client, fake_llm)
 
 
 def test_llm_is_never_called_while_a_write_transaction_is_open(login, world, client, fake_llm):
-    """If the service held a transaction/row lock during the model call, this write would block or fail."""
+    """If the service held a transaction/row lock during the model call,
+    this write would block or fail.
+    """
     from sqlalchemy import text
 
     from app.db import get_write_session
@@ -248,15 +271,36 @@ def test_database_rejects_two_published_alerts_on_one_channel(world):
     from models.transit import DisruptionEvent, ServiceAlert
 
     with get_write_session() as db:
-        d = DisruptionEvent(route_id=world["r1"], raw_driver_note="x", severity="minor",
-                            route_status="delayed", status="open")
+        d = DisruptionEvent(
+            route_id=world["r1"],
+            raw_driver_note="x",
+            severity="minor",
+            route_status="delayed",
+            status="open",
+        )
         db.add(d)
         db.flush()
-        db.add(ServiceAlert(disruption_id=d.id, mode="bus", channel="web", tone="informational",
-                            message_body="a", status="published"))
+        db.add(
+            ServiceAlert(
+                disruption_id=d.id,
+                mode="bus",
+                channel="web",
+                tone="informational",
+                message_body="a",
+                status="published",
+            )
+        )
         db.flush()
-        db.add(ServiceAlert(disruption_id=d.id, mode="bus", channel="web", tone="informational",
-                            message_body="b", status="published"))
+        db.add(
+            ServiceAlert(
+                disruption_id=d.id,
+                mode="bus",
+                channel="web",
+                tone="informational",
+                message_body="b",
+                status="published",
+            )
+        )
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
@@ -299,12 +343,24 @@ def test_pages_render_and_upcoming_trips_exclude_the_past(login, world, client):
 
     now = datetime.now(timezone.utc)
     with get_write_session() as db:
-        db.add_all([
-            Trip(route_id=world["r1"], headsign="Past Place", scheduled_departure=now - timedelta(hours=3),
-                 delay_minutes=0, status="scheduled"),
-            Trip(route_id=world["r1"], headsign="Future Place", scheduled_departure=now + timedelta(minutes=30),
-                 delay_minutes=0, status="scheduled"),
-        ])
+        db.add_all(
+            [
+                Trip(
+                    route_id=world["r1"],
+                    headsign="Past Place",
+                    scheduled_departure=now - timedelta(hours=3),
+                    delay_minutes=0,
+                    status="scheduled",
+                ),
+                Trip(
+                    route_id=world["r1"],
+                    headsign="Future Place",
+                    scheduled_departure=now + timedelta(minutes=30),
+                    delay_minutes=0,
+                    status="scheduled",
+                ),
+            ]
+        )
     login()
     assert client.get("/").status_code == 200
     assert client.get("/routes").status_code == 200
@@ -370,9 +426,11 @@ def test_concurrent_publishes_of_one_alert_broadcast_exactly_once(app, world):
 def test_concurrent_creates_leave_the_worst_status(app, world):
     from services import disruption_service as svc
 
-    _run_threads([
-        lambda: svc.create_disruption(world["r1"], None, "train derailed"),
-        lambda: svc.create_disruption(world["r1"], None, "slow traffic"),
-        lambda: svc.create_disruption(world["r1"], None, "slow traffic again"),
-    ])
+    _run_threads(
+        [
+            lambda: svc.create_disruption(world["r1"], None, "train derailed"),
+            lambda: svc.create_disruption(world["r1"], None, "slow traffic"),
+            lambda: svc.create_disruption(world["r1"], None, "slow traffic again"),
+        ]
+    )
     assert route_status(world) == "suspended"

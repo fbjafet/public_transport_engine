@@ -3,6 +3,7 @@
 Fail-closed: there are no insecure fallbacks for secrets. In production the app
 refuses to start unless SECRET_KEY and DATABASE_URL are set and look sane.
 """
+
 import os
 from datetime import timedelta
 
@@ -47,9 +48,7 @@ class Config:
     TESTING = _ENV == "testing"
 
     SECRET_KEY = os.getenv("SECRET_KEY", "")
-    DATABASE_URL = os.getenv("DATABASE_URL") or (
-        _DEV_DATABASE_URL if _ENV == "development" else ""
-    )
+    DATABASE_URL = os.getenv("DATABASE_URL") or (_DEV_DATABASE_URL if _ENV == "development" else "")
     READ_REPLICA_URL = os.getenv("READ_REPLICA_URL") or DATABASE_URL
 
     # Sessions / cookies

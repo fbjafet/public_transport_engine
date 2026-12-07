@@ -1,4 +1,7 @@
-# Helper scripts and generated migrations are excluded from linting
+# Explicit line-length policy for formatting and E501 checks
+line-length = 100
+
+# Helper scripts and generated migrations are excluded from linting and formatting
 extend-exclude = ["tools", "migrations"]
 
 # Which rule families Ruff should check

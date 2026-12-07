@@ -42,7 +42,10 @@ def login():
         abort(429, description="Too many sign-in attempts. Try again in a few minutes.")
     pair = f"{ip}|{username}"
     if login_pair_limiter.blocked(pair):
-        abort(429, description="Too many failed sign-ins for this account. Try again in a few minutes.")
+        abort(
+            429,
+            description="Too many failed sign-ins for this account. Try again in a few minutes.",
+        )
 
     with get_primary_session() as db:
         user = db.scalar(select(User).where(User.username == username))
@@ -58,8 +61,9 @@ def login():
 
     login_pair_limiter.record(pair)
     return (
-        render_template("login.html", next=request.form.get("next", ""),
-                        error="Invalid username or password."),
+        render_template(
+            "login.html", next=request.form.get("next", ""), error="Invalid username or password."
+        ),
         401,
     )
 

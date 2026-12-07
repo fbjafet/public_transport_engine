@@ -18,15 +18,18 @@ def test_valid_production_config_passes():
     validate_config(GOOD)
 
 
-@pytest.mark.parametrize("change,fragment", [
-    ({"SECRET_KEY": ""}, "SECRET_KEY is not set"),
-    ({"SECRET_KEY": "short"}, "at least 32"),
-    ({"SECRET_KEY": "dev-secret-key-change-me-" + "a" * 20}, "placeholder"),
-    ({"DATABASE_URL": ""}, "DATABASE_URL"),
-    ({"SESSION_COOKIE_SECURE": False}, "SESSION_COOKIE_SECURE"),
-    ({"APP_ENV": "staging"}, "APP_ENV"),
-    ({"LLM_API_KEY": "k", "LLM_API_URL": "http://insecure"}, "https"),
-])
+@pytest.mark.parametrize(
+    "change,fragment",
+    [
+        ({"SECRET_KEY": ""}, "SECRET_KEY is not set"),
+        ({"SECRET_KEY": "short"}, "at least 32"),
+        ({"SECRET_KEY": "dev-secret-key-change-me-" + "a" * 20}, "placeholder"),
+        ({"DATABASE_URL": ""}, "DATABASE_URL"),
+        ({"SESSION_COOKIE_SECURE": False}, "SESSION_COOKIE_SECURE"),
+        ({"APP_ENV": "staging"}, "APP_ENV"),
+        ({"LLM_API_KEY": "k", "LLM_API_URL": "http://insecure"}, "https"),
+    ],
+)
 def test_bad_production_config_is_rejected(change, fragment):
     with pytest.raises(ConfigError) as exc:
         validate_config({**GOOD, **change})
@@ -44,11 +47,20 @@ def test_all_problems_are_reported_together():
     assert "SECRET_KEY" in str(exc.value) and "DATABASE_URL" in str(exc.value)
 
 
-@pytest.mark.parametrize("target,ok", [
-    ("/routes", True), ("/disruptions/3?x=1", True),
-    ("//evil.example", False), ("https://evil.example", False), ("/\\evil", False),
-    ("javascript:alert(1)", False), ("", False), (None, False), ("/ok\r\nSet-Cookie: a=b", False),
-])
+@pytest.mark.parametrize(
+    "target,ok",
+    [
+        ("/routes", True),
+        ("/disruptions/3?x=1", True),
+        ("//evil.example", False),
+        ("https://evil.example", False),
+        ("/\\evil", False),
+        ("javascript:alert(1)", False),
+        ("", False),
+        (None, False),
+        ("/ok\r\nSet-Cookie: a=b", False),
+    ],
+)
 def test_is_safe_next(target, ok):
     assert is_safe_next(target) is ok
 
@@ -90,12 +102,15 @@ def test_localtime_filter_falls_back_to_utc_for_unknown_zone():
     f = make_localtime_filter("Not/AZone")
     assert f(datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc), "%H:%M") == "12:00"
 
+
 def test_production_rejects_debug_mode():
     with pytest.raises(ConfigError, match="DEBUG"):
-        validate_config({
-            "APP_ENV": "production",
-            "SECRET_KEY": "a" * 40,
-            "DATABASE_URL": "postgresql+psycopg://user:pass@localhost/db",
-            "SESSION_COOKIE_SECURE": True,
-            "DEBUG": True,
-})
+        validate_config(
+            {
+                "APP_ENV": "production",
+                "SECRET_KEY": "a" * 40,
+                "DATABASE_URL": "postgresql+psycopg://user:pass@localhost/db",
+                "SESSION_COOKIE_SECURE": True,
+                "DEBUG": True,
+            }
+        )

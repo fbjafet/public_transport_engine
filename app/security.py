@@ -5,6 +5,7 @@ is listed in PUBLIC_ENDPOINTS, and every state-changing request (anything other
 than GET/HEAD/OPTIONS) requires a valid CSRF token and the "dispatcher" role,
 except logout which any signed-in user may call.
 """
+
 import functools
 import hashlib
 import hmac
@@ -153,7 +154,13 @@ def _check_csrf() -> None:
     sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token") or ""
     expected = session.get("_csrf") or ""
     if not expected or not hmac.compare_digest(sent.encode("utf-8"), expected.encode("utf-8")):
-        abort(400, description="Your session expired or the form was invalid. Reload the page and try again.")
+        (
+            abort(
+                400,
+                description="Your session expired or the form was invalid. "
+                "Reload the page and try again.",
+            ),
+        )
 
 
 def require_dispatcher() -> None:
@@ -226,7 +233,9 @@ def _set_security_headers(response):
     if request.endpoint != "static":
         response.headers.setdefault("Cache-Control", "no-store")
     if request.is_secure:
-        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
     return response
 
 

@@ -4,6 +4,7 @@ The environment is forced BEFORE the app is imported so tests can never touch a
 developer's real database: DATABASE_URL is replaced by TEST_DATABASE_URL (which
 must contain "test" in its name) or by a throwaway SQLite file.
 """
+
 import importlib.util
 import os
 import sys
@@ -40,7 +41,9 @@ HAVE_DB = importlib.util.find_spec("sqlalchemy") is not None
 def pytest_collection_modifyitems(config, items):
     if HAVE_DB:
         return
-    skip = pytest.mark.skip(reason="SQLAlchemy is not installed; run in an environment with requirements-dev.txt")
+    skip = pytest.mark.skip(
+        reason="SQLAlchemy is not installed; run in an environment with requirements-dev.txt"
+    )
     for item in items:
         if "db" in item.keywords:
             item.add_marker(skip)
@@ -87,10 +90,18 @@ def make_user(app):
     from app.db import get_write_session
     from models.user import User
 
-    def _make(username="dispatcher1", role="dispatcher", password="correct-horse-battery", active=True):
+    def _make(
+        username="dispatcher1", role="dispatcher", password="correct-horse-battery", active=True
+    ):
         with get_write_session() as db:
-            db.add(User(username=username, password_hash=generate_password_hash(password),
-                        role=role, is_active=active))
+            db.add(
+                User(
+                    username=username,
+                    password_hash=generate_password_hash(password),
+                    role=role,
+                    is_active=active,
+                )
+            )
         return username, password
 
     return _make
@@ -102,8 +113,9 @@ def login(client, make_user):
         username = username or f"{role}1"
         _, password = make_user(username, role)
         token = csrf_from(client)
-        resp = client.post("/login", data={"username": username, "password": password,
-                                           "csrf_token": token})
+        resp = client.post(
+            "/login", data={"username": username, "password": password, "csrf_token": token}
+        )
         assert resp.status_code == 302, resp.get_data(as_text=True)
         return client
 
@@ -124,11 +136,14 @@ def world(app):
         s3 = Stop(stop_code="S3", name="Gamma", latitude=1, longitude=3, has_digital_signage=False)
         db.add_all([r1, r2, s1, s2, s3])
         db.flush()
-        db.execute(route_stops.insert(), [
-            {"route_id": r1.id, "stop_id": s1.id, "stop_sequence": 1},
-            {"route_id": r1.id, "stop_id": s2.id, "stop_sequence": 2},
-            {"route_id": r2.id, "stop_id": s3.id, "stop_sequence": 1},
-        ])
+        db.execute(
+            route_stops.insert(),
+            [
+                {"route_id": r1.id, "stop_id": s1.id, "stop_sequence": 1},
+                {"route_id": r1.id, "stop_id": s2.id, "stop_sequence": 2},
+                {"route_id": r2.id, "stop_id": s3.id, "stop_sequence": 1},
+            ],
+        )
         return {"r1": r1.id, "r2": r2.id, "s1": s1.id, "s2": s2.id, "s3": s3.id}
 
 

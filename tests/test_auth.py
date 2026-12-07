@@ -6,8 +6,10 @@ pytestmark = pytest.mark.db
 
 
 def _post_login(client, username, password, **extra):
-    return client.post("/login", data={"username": username, "password": password,
-                                       "csrf_token": csrf_from(client), **extra})
+    return client.post(
+        "/login",
+        data={"username": username, "password": password, "csrf_token": csrf_from(client), **extra},
+    )
 
 
 def test_valid_login_then_logout(client, make_user):
@@ -77,13 +79,16 @@ def test_error_pages_do_not_leak_internals(client, login):
 
 def test_create_user_cli(app, make_user):
     runner = app.test_cli_runner()
-    ok = runner.invoke(args=["create-user", "newbie", "--role", "dispatcher"],
-                       input="a-long-enough-password\na-long-enough-password\n")
+    ok = runner.invoke(
+        args=["create-user", "newbie", "--role", "dispatcher"],
+        input="a-long-enough-password\na-long-enough-password\n",
+    )
     assert ok.exit_code == 0, ok.output
     short = runner.invoke(args=["create-user", "weak"], input="short\nshort\n")
     assert short.exit_code != 0 and "at least" in short.output
-    dup = runner.invoke(args=["create-user", "newbie"],
-                        input="a-long-enough-password\na-long-enough-password\n")
+    dup = runner.invoke(
+        args=["create-user", "newbie"], input="a-long-enough-password\na-long-enough-password\n"
+    )
     assert dup.exit_code != 0 and "already exists" in dup.output
 
 

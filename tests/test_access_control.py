@@ -1,4 +1,5 @@
 """Auth gate, CSRF, roles and headers, tested on a stub app (no database needed)."""
+
 import pytest
 from flask import Blueprint, Flask
 
@@ -84,13 +85,16 @@ def test_login_post_requires_csrf(client):
     assert client.post("/login", data={"username": "a"}).status_code == 400
 
 
-@pytest.mark.parametrize("kwargs,status", [
-    ({"data": {"csrf_token": "tok"}}, 200),
-    ({"headers": {"X-CSRF-Token": "tok"}}, 200),
-    ({"data": {"csrf_token": "wrong"}}, 400),
-    ({"data": {}}, 400),
-    ({"data": {"csrf_token": ""}}, 400),
-])
+@pytest.mark.parametrize(
+    "kwargs,status",
+    [
+        ({"data": {"csrf_token": "tok"}}, 200),
+        ({"headers": {"X-CSRF-Token": "tok"}}, 200),
+        ({"data": {"csrf_token": "wrong"}}, 400),
+        ({"data": {}}, 400),
+        ({"data": {"csrf_token": ""}}, 400),
+    ],
+)
 def test_dispatcher_post_csrf(client, kwargs, status):
     sign_in(client)
     assert client.post("/disruptions", **kwargs).status_code == status

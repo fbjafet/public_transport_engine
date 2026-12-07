@@ -7,6 +7,7 @@ Rules every function here follows:
 * State is validated under those locks, so concurrent clicks cannot corrupt it.
 * Functions return an Outcome; the caller broadcasts the event after the commit.
 """
+
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -51,7 +52,10 @@ def _now() -> datetime:
 # --------------------------------------------------------------------------- #
 def _lock_route(db, route_id: int) -> Route:
     route = db.scalar(
-        select(Route).where(Route.id == 	route_id).with_for_update().execution_options(populate_existing=True)
+        select(Route)
+        .where(Route.id == route_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if route is None:
         raise NotFound("Route not found.")
@@ -95,9 +99,7 @@ def _archive_drafts(db, disruption_id: int) -> None:
     )
 
 
-def _add_drafts(
-    db, disruption_id: int, mode: str, drafts: dict[str, str], tone: str
-) -> None:
+def _add_drafts(db, disruption_id: int, mode: str, drafts: dict[str, str], tone: str) -> None:
     for channel, message in drafts.items():
         db.add(
             ServiceAlert(
@@ -109,6 +111,7 @@ def _add_drafts(
                 status="draft",
             )
         )
+
 
 def _route_has_signage(db, route_id: int) -> bool:
     return bool(
@@ -152,8 +155,9 @@ def _load_create_context(route_id: int, stop_id: int | None) -> _CreateContext:
                 raise Invalid("The selected stop is not on the selected route.")
 
         signage = stop.has_digital_signage if stop else _route_has_signage(db, route_id)
-        return _CreateContext(route.route_code, route.name, route.mode,
-                              stop.name if stop else None, signage)
+        return _CreateContext(
+            route.route_code, route.name, route.mode, stop.name if stop else None, signage
+        )
 
 
 def create_disruption(route_id: int, affected_stop_id: int | None, raw_note: str) -> Outcome:
@@ -165,8 +169,12 @@ def create_disruption(route_id: int, affected_stop_id: int | None, raw_note: str
     )
     tone = default_tone(analysis.severity)
     drafts = ai_service.draft_channel_alerts(
-        ctx.route_code, ctx.route_name, ctx.stop_name,
-        analysis.severity, analysis.summary, tone,
+        ctx.route_code,
+        ctx.route_name,
+        ctx.stop_name,
+        analysis.severity,
+        analysis.summary,
+        tone,
     )
     if not ctx.signage_available:
         drafts.pop("signage", None)
@@ -191,8 +199,11 @@ def create_disruption(route_id: int, affected_stop_id: int | None, raw_note: str
             .limit(1)
         )
         if duplicate is not None:  # double-click or resubmitted form
-            return Outcome(duplicate.id, changed=False,
-                           message="An identical open disruption was just logged; showing it.")
+            return Outcome(
+                duplicate.id,
+                changed=False,
+                message="An identical open disruption was just logged; showing it.",
+            )
 
         disruption = DisruptionEvent(
             route_id=route_id,
@@ -206,17 +217,22 @@ def create_disruption(route_id: int, affected_stop_id: int | None, raw_note: str
         )
         db.add(disruption)
         db.flush()
-        _add_drafts(db, disruption.id,route.mode,drafts, tone)
+        _add_drafts(db, disruption.id, route.mode, drafts, tone)
         _recompute_route_status(db, route)
 
         # The event carries no model-generated text: drafts are unreviewed until published.
-        event = ("disruption_created", {
-            "disruption_id": disruption.id,
-            "route_code": route.route_code,
-            "severity": disruption.severity,
-            "route_status": route.status,
-        })
-        return Outcome(disruption.id, event=event, message="Disruption logged. Review the drafts below.")
+        event = (
+            "disruption_created",
+            {
+                "disruption_id": disruption.id,
+                "route_code": route.route_code,
+                "severity": disruption.severity,
+                "route_status": route.status,
+            },
+        )
+        return Outcome(
+            disruption.id, event=event, message="Disruption logged. Review the drafts below."
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -230,17 +246,29 @@ def regenerate_alerts(disruption_id: int, tone: str) -> Outcome:
         d = db.scalar(
             select(DisruptionEvent)
             .where(DisruptionEvent.id == disruption_id)
-            .options(selectinload(DisruptionEvent.route), selectinload(DisruptionEvent.affected_stop))
+            .options(
+                selectinload(DisruptionEvent.route), selectinload(DisruptionEvent.affected_stop)
+            )
         )
         if d is None:
             raise NotFound("Disruption not found.")
         if d.status != "open":
-            raise Conflict("This disruption is resolved, so its alerts can no longer be regenerated.")
-        signage = (d.affected_stop.has_digital_signage if d.affected_stop
-                   else _route_has_signage(db, d.route_id))
-        args = (d.route.route_code, d.route.name,
-                d.affected_stop.name if d.affected_stop else None,
-                d.severity, d.diversion_summary or "", tone)
+            raise Conflict(
+                "This disruption is resolved, so its alerts can no longer be regenerated."
+            )
+        signage = (
+            d.affected_stop.has_digital_signage
+            if d.affected_stop
+            else _route_has_signage(db, d.route_id)
+        )
+        args = (
+            d.route.route_code,
+            d.route.name,
+            d.affected_stop.name if d.affected_stop else None,
+            d.severity,
+            d.diversion_summary or "",
+            tone,
+        )
 
     drafts = ai_service.draft_channel_alerts(*args)  # no transaction open
     if not signage:
@@ -267,8 +295,10 @@ def publish_alert(alert_id: int) -> Outcome:
             raise NotFound("Alert not found.")
         route, d = _lock_disruption(db, disruption_id)
         alert = db.scalar(
-            select(ServiceAlert).where(ServiceAlert.id == alert_id)
-            .with_for_update().execution_options(populate_existing=True)
+            select(ServiceAlert)
+            .where(ServiceAlert.id == alert_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if alert is None:
             raise NotFound("Alert not found.")
@@ -284,8 +314,12 @@ def publish_alert(alert_id: int) -> Outcome:
         # a unique index allows only one published alert per disruption and channel).
         db.execute(
             update(ServiceAlert)
-            .where(ServiceAlert.disruption_id == d.id, ServiceAlert.channel == alert.channel,
-                   ServiceAlert.status == "published", ServiceAlert.id != alert.id)
+            .where(
+                ServiceAlert.disruption_id == d.id,
+                ServiceAlert.channel == alert.channel,
+                ServiceAlert.status == "published",
+                ServiceAlert.id != alert.id,
+            )
             .values(status="archived")
         )
         db.flush()
@@ -293,13 +327,16 @@ def publish_alert(alert_id: int) -> Outcome:
         alert.published_at = _now()
         db.flush()
 
-        event = ("alert_published", {
-            "alert_id": alert.id,
-            "route_code": route.route_code,
-            "channel": alert.channel,
-            "tone": alert.tone,
-            "message": alert.message_body,
-        })
+        event = (
+            "alert_published",
+            {
+                "alert_id": alert.id,
+                "route_code": route.route_code,
+                "channel": alert.channel,
+                "tone": alert.tone,
+                "message": alert.message_body,
+            },
+        )
         return Outcome(d.id, event=event, message=f"Published to {alert.channel.upper()}.")
 
 
@@ -317,9 +354,12 @@ def resolve_disruption(disruption_id: int) -> Outcome:
         _archive_drafts(db, d.id)
         _recompute_route_status(db, route)
 
-        event = ("disruption_resolved", {
-            "disruption_id": d.id,
-            "route_code": route.route_code,
-            "route_status": route.status,
-        })
+        event = (
+            "disruption_resolved",
+            {
+                "disruption_id": d.id,
+                "route_code": route.route_code,
+                "route_status": route.status,
+            },
+        )
         return Outcome(d.id, event=event, message="Disruption resolved.")

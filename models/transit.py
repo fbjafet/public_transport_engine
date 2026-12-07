@@ -4,7 +4,6 @@ from typing import Optional
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    UniqueConstraint,
     Column,
     DateTime,
     Float,
@@ -14,6 +13,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -68,9 +68,7 @@ class Route(Base):
     stops: Mapped[list["Stop"]] = relationship(
         secondary=route_stops, back_populates="routes", order_by=route_stops.c.stop_sequence
     )
-    trips: Mapped[list["Trip"]] = relationship(
-        back_populates="route", passive_deletes="all"
-    )
+    trips: Mapped[list["Trip"]] = relationship(back_populates="route", passive_deletes="all")
     disruptions: Mapped[list["DisruptionEvent"]] = relationship(
         back_populates="route", passive_deletes="all"
     )
@@ -88,13 +86,9 @@ class Stop(Base):
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
-    has_digital_signage: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False
-    )
+    has_digital_signage: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-    routes: Mapped[list["Route"]] = relationship(
-        secondary=route_stops, back_populates="stops"
-    )
+    routes: Mapped[list["Route"]] = relationship(secondary=route_stops, back_populates="stops")
 
 
 class Trip(Base):
@@ -110,9 +104,7 @@ class Trip(Base):
         ForeignKey("routes.id", ondelete="RESTRICT"), nullable=False
     )
     headsign: Mapped[str] = mapped_column(String(150), nullable=False)
-    scheduled_departure: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    scheduled_departure: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     delay_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="scheduled")
 
@@ -144,7 +136,7 @@ class DisruptionEvent(Base):
         ForeignKey("stops.id", ondelete="RESTRICT"), nullable=True
     )
     affected_trip_id: Mapped[Optional[int]] = mapped_column(
-    ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("trips.id", ondelete="SET NULL"), nullable=True
     )
 
     raw_driver_note: Mapped[str] = mapped_column(Text, nullable=False)
@@ -158,9 +150,7 @@ class DisruptionEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
-    resolved_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     route: Mapped["Route"] = relationship(back_populates="disruptions")
     affected_stop: Mapped[Optional["Stop"]] = relationship()
@@ -203,8 +193,6 @@ class ServiceAlert(Base):
     tone: Mapped[str] = mapped_column(String(20), nullable=False)
     message_body: Mapped[str] = mapped_column(String(500), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
-    published_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     disruption: Mapped["DisruptionEvent"] = relationship(back_populates="alerts")

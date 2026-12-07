@@ -5,6 +5,7 @@ a lagging replica the user sees a 404 or stale data. mark_write() stamps the
 user's session; read_session() then serves that user from the primary until the
 stamp expires.
 """
+
 import time
 from contextlib import contextmanager
 

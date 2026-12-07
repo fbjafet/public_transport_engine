@@ -1,4 +1,5 @@
 """HTTP layer only: parse input, call the service, broadcast, redirect."""
+
 import logging
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -38,8 +39,9 @@ def new_disruption_form():
         stops = db.scalars(
             select(Stop).options(selectinload(Stop.routes)).order_by(Stop.name)
         ).all()
-    return render_template("disruption_new.html", routes=routes, stops=stops,
-                           max_note=svc.MAX_NOTE_LENGTH)
+    return render_template(
+        "disruption_new.html", routes=routes, stops=stops, max_note=svc.MAX_NOTE_LENGTH
+    )
 
 
 @disruptions_bp.post("/disruptions")
