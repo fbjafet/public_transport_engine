@@ -1,10 +1,10 @@
-# Helper scripts are not part of the application
-extend-exclude = ["tools"]
+# Helper scripts and generated migrations are excluded from linting
+extend-exclude = ["tools", "migrations"]
 
 # Which rule families Ruff should check
 [lint]
 select = ["E", "F", "I", "B", "S"]
 
-# pytest uses "assert" on purpose, so allow it in test files only
+# Allow asserts and dummy passwords/secrets across the tests folder
 [lint.per-file-ignores]
-"test_*.py" = ["S101"]
+"tests/**" = ["S101", "S105", "S106", "S107"]
