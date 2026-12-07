@@ -109,6 +109,8 @@ def validate_config(cfg) -> None:
             problems.append("SESSION_COOKIE_SECURE must be enabled in production.")
         if cfg.get("LLM_API_KEY") and not str(cfg.get("LLM_API_URL", "")).startswith("https://"):
             problems.append("LLM_API_URL must use https:// when LLM_API_KEY is set.")
+        if cfg.get("DEBUG"):
+            problems.append("DEBUG must be disabled in production.")
 
     if problems:
         raise ConfigError("Invalid configuration:\n- " + "\n- ".join(problems))

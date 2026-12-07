@@ -89,3 +89,13 @@ def test_localtime_filter_falls_back_to_utc_for_unknown_zone():
 
     f = make_localtime_filter("Not/AZone")
     assert f(datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc), "%H:%M") == "12:00"
+
+def test_production_rejects_debug_mode():
+    with pytest.raises(ConfigError, match="DEBUG"):
+        validate_config({
+            "APP_ENV": "production",
+            "SECRET_KEY": "a" * 40,
+            "DATABASE_URL": "postgresql+psycopg://user:pass@localhost/db",
+            "SESSION_COOKIE_SECURE": True,
+            "DEBUG": True,
+})
