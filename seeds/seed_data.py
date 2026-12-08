@@ -171,7 +171,7 @@ def seed() -> None:
             status="open",
         )
         rail_disruption = DisruptionEvent(
-            rroute_id=r_rail.id,
+            route_id=r_rail.id,
             affected_stop_id=stops["S01"].id,
             raw_driver_note=(
                 "Signal fault outside Connolly Station; trains held 12 mins southbound."

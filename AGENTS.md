@@ -4,10 +4,10 @@ This file tells any AI coding agent (Cursor, GitHub Copilot, Gemini CLI, Claude 
 
 ## About this project
 
-- **What the app does, in one or two sentences:** A dispatcher dashboard that monitors operations, detects route disruptions, and automates multi-channel passenger alerts (web, SMS).
-- **The main things (entities) the app stores:** route, stop, trip, disruption event, service alert
-- **How they connect:** One **route** (`routes`) has many **trips** (`trips`). Each trip belongs to exactly one route (`trips.route_id` -> `routes.id`). One **route** (`routes`) has many **disruption events** (`disruption_events`). Each disruption event belongs to exactly one route (`disruption_events.route_id` -> `routes.id`). One **stop** (`stops`) can be linked to many **disruption events** (`disruption_events`). Each disruption event optionally references at most one affected stop (`disruption_events.affected_stop_id` -> `stops.id`). One **trip** (`trips`) can be linked to many **disruption events** (`disruption_events`). Each disruption event optionally references at most one affected trip (`disruption_events.affected_trip_id` -> `trips.id`). One **disruption event** (`disruption_events`) has many **service alerts** (`service_alerts`). Each service alert belongs to exactly one disruption event (`service_alerts.disruption_id` -> `disruption_events.id`).
-- **The full data model lives in:** `docs/data-model.md`. Treat it as the source of truth. If the code and that file disagree, stop and ask me.
+- **What the app does, in one or two sentences:** A secured, role-based dispatcher dashboard for monitoring bus, rail, and Luas operations, logging route disruptions, generating AI-assisted (with template fallback) multi-channel passenger alerts (web, SMS, digital signage), and broadcasting live SSE updates. 
+- **The main things (entities) the app stores:** `users`, `routes`, `stops`, `route_stops`, `trips`, `disruption_events`, `service_alerts`
+- **How they connect:** Many **routes** (`routes`) link to many **stops** (`stops`) in sequence via `route_stops`. One **route** has many **trips** (`trips.route_id` -> `routes.id`) and many **disruption events** (`disruption_events.route_id` -> `routes.id`). Each **disruption event** optionally references one affected **stop** (`affected_stop_id` -> `stops.id`) and one affected **trip** (`affected_trip_id` -> `trips.id`). One **disruption event** has many **service alerts** (`service_alerts.disruption_id` -> `disruption_events.id`).
+- **The full data model lives in:** `docs/data-model.md`, and the current application specification lives in `specification.md`. Treat them as the source of truth. If the code and those files disagree, stop and ask me.
 
 ### Decisions I have made
 
@@ -28,8 +28,9 @@ This file tells any AI coding agent (Cursor, GitHub Copilot, Gemini CLI, Claude 
 
 ## Technology
 
-- Python with **Flask** for the web app, **SQLite** for the database. Use SQLite syntax, never MySQL or PostgreSQL syntax (for example `AUTOINCREMENT`, never `AUTO_INCREMENT`).
-- Use only Python's built-in `sqlite3` module. Do not add an ORM (such as SQLAlchemy) unless I ask for one.
+- Python 3.11+ with **Flask 3.x** (`app/`, `routes/`, `services/`, `templates/`, `static/`).  **SQLite** for the database. Use SQLite syntax, never MySQL or PostgreSQL syntax (for example `AUTOINCREMENT`, never `AUTO_INCREMENT`).
+- **SQLAlchemy 2.0** ORM (`models/`) with **PostgreSQL** (`psycopg`) in production (optional read replica) and **SQLite** for local/CI tests. 
+- **Alembic** (`migrations/versions/`) for schema migrations. - Keep code modular, readable, and consistent with `ruff.toml` (line length 100).
 - Keep things simple enough that a beginner can read them.
 
 ## Database rules
@@ -37,24 +38,26 @@ This file tells any AI coding agent (Cursor, GitHub Copilot, Gemini CLI, Claude 
 1. **The schema lives in numbered migration files:** `schema/001_initial.sql`, `schema/002_description.sql` and so on. They are applied in order with `python tools/migrate.py app.db`.
 2. **Never edit a migration that has already been applied.** To change the database, add a new numbered file. Never "fix" things by deleting the database.
 3. **Every database connection must run `PRAGMA foreign_keys = ON`.** Put this in one function, `get_connection()` in `db.py`, and make every part of the app use that function. SQLite ignores foreign keys without it.
-4. **Only parameterised queries.** Values always go in through `?` placeholders, for example `conn.execute("SELECT * FROM loan WHERE id = ?", (loan_id,))`. Never build SQL with f-strings, `.format()`, `%` or `+`.
-5. **Constraints belong in the database:** `NOT NULL` for required fields, `UNIQUE` for things that must never repeat, `CHECK` for allowed values and limits, `FOREIGN KEY` for every relationship.
-6. **Never choose an `ON DELETE` behaviour by yourself.** Whether deleting a parent row blocks (`RESTRICT`), deletes its children (`CASCADE`) or empties the link (`SET NULL`) is a business decision. Ask me, then record my answer and the reason in `docs/data-model.md`.
-7. **The database is the app's memory.** Do not store app data in Python lists, dictionaries or global variables. Data must still be there after the app is stopped and started again.
+4. **No raw string-concatenated SQL.** Use SQLAlchemy ORM/Core expressions or bound parameters (`text()` with `:param`). Never build SQL with f-strings, `.format()`, `%`, or `+`.
+5. **Constraints belong in the database and `models/constants.py`:** `NOT NULL`, `UNIQUE`, `CHECK`, `FOREIGN KEY`, and partial unique indexes are defined in `models/` and mirrored in `migrations/`. 
+6. **Never choose an `ON DELETE` behaviour by yourself.** Ask me, then record my answer and reason in `docs/data-model.md`. 
+7. **All write workflows go through `services/disruption_service.py`**, with LLM calls run outside open DB transactions and row locks acquired in `route -> disruption -> alert` order.
 8. Database files (`*.db`) are never committed to Git. Make sure `.gitignore` contains `*.db`.
 
 ## Web app rules
 
 - If something is asked for that does not exist (for example `/loans/999`), return a **404 Not Found** page, never a crash (500).
 - If the database rejects data (a constraint fails), show the user a friendly message and keep them on the form. Do not show a Python error page.
-- **No secrets in code.** Passwords, API keys and secret keys come from environment variables (for example `os.environ["SECRET_KEY"]`), never typed into a `.py` file.
+- **Default-deny security (`app/security.py`):** Every route except `/login`, `/healthz`, and `/static/*` requires sign-in. Write actions require CSRF tokens and the `dispatcher` role (`viewer` is read-only). 
+- **Friendly error pages (`app/errors.py`):** Return clean 400/403/404/409 pages via `templates/error.html`; never expose stack traces.
+- **No secrets in code:** `SECRET_KEY`, `DATABASE_URL`, and `LLM_API_KEY` come from environment variables (`.env` locally, never committed).
 
 ## Tests
 
-- Write tests with Python's built-in `unittest` (they must also run under `pytest`).
-- For every constraint, write a test that tries to put **bad data** in and checks it is **rejected**: a duplicate, a value the CHECK rule forbids, a missing required field, a row pointing at something that does not exist, and the delete rule in action.
+- Write tests with Python's built-in `unittest` (they must also run under `pytest`). Run tests with `python -m pytest -q` and linting with `python -m ruff check . && python -m ruff format --check .`
 - Write one test that proves data survives closing and reopening the database file.
-- Tests must use a temporary database, never the real `app.db`.
+- Every database constraint (`UNIQUE`, `CHECK`, `NOT NULL`, `FOREIGN KEY`, `ON DELETE RESTRICT` / `SET NULL`) and persistence rule must be tested in `tests/test_constraints.py`.
+- Tests must use an isolated temporary SQLite database or `TEST_DATABASE_URL` (database name containing `test`), never `DATABASE_URL` from `.env`, and never the real `app.db`
 
 ## How to work with me
 

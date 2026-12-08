@@ -189,7 +189,6 @@ class ServiceAlert(Base):
     )
     mode: Mapped[str] = mapped_column(String(20), nullable=False)
     channel: Mapped[str] = mapped_column(String(20), nullable=False)
-    channel: Mapped[str] = mapped_column(String(20), nullable=False)
     tone: Mapped[str] = mapped_column(String(20), nullable=False)
     message_body: Mapped[str] = mapped_column(String(500), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
