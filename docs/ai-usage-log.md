@@ -260,3 +260,57 @@ ___
 
 ___
 
+### Entry [6]: [Bandit test]
+
+- **Date:** [2026-12-09]
+- **Tool:** [Gemini, Neon, Medium]
+- **Task (why I used AI here):** [Generate a markdown table from my bandit test output]
+- **What it produced:** [answers on the table below]
+- **Decision:** Modified
+- **Why:** [Table was created to record test findings but I had to rerun due to include ./venv on my command]
+- **What I checked:** [Results to be checked further]
+- **Decisions the AI made that I did not specify:** [None]
+- **Commit:** [Updated ai usage log after running Bandit and Docker tests]
+___
+## Table related to Entry 6
+
+| Rule ID  | Severity | Confidence | CWE                                                        | Location                    | Issue Description                  |
+| :------- | :------- | :--------- | :--------------------------------------------------------- | :-------------------------- | :--------------------------------- |
+| **B113** | Medium   | Low        | [CWE-400](https://cwe.mitre.org/data/definitions/400.html) | `services/ai_service.py:82` | Call to `requests` without timeout |
+___
+### Entry [7]: [Docker test]
+
+- **Date:** [2026-12-09]
+- **Tool:** [Gemini, Neon, Medium]
+- **Task (why I used AI here):** [Generate a markdown table from my Docker test output]
+- **What it produced:** [answers on the table below]
+- **Decision:** Modified
+- **Why:** [Table was created to record test findings but I had to rerun due to run semgrep on a separated command]
+- **What I checked:** [Results to be checked further]
+- **Decisions the AI made that I did not specify:** [None]
+- **Commit:** [Updated ai usage log after running Bandit and Docker tests]
+
+___
+## Table related to Entry 7
+
+| Rule                                | Status   | Location                              | Finding                                                 | Assessment                                                                          |
+| :---------------------------------- | :------- | :------------------------------------ | :------------------------------------------------------ | :---------------------------------------------------------------------------------- |
+| `github-actions-mutable-action-tag` | Blocking | `.github/workflows/ci.yml:20`         | `actions/checkout@v4` uses a mutable tag                | **Valid** — pin to a full 40-char commit SHA                                        |
+| `github-actions-mutable-action-tag` | Blocking | `.github/workflows/ci.yml:21`         | `actions/setup-python@v5` uses a mutable tag            | **Valid** — pin to a full 40-char commit SHA                                        |
+| `github-actions-mutable-action-tag` | Blocking | `.github/workflows/ci.yml:45`         | `actions/checkout@v4` uses a mutable tag                | **Valid** — pin to a full 40-char commit SHA                                        |
+| `github-actions-mutable-action-tag` | Blocking | `.github/workflows/ci.yml:46`         | `actions/setup-python@v5` uses a mutable tag            | **Valid** — pin to a full 40-char commit SHA                                        |
+| `django-no-csrf-token`              | Blocking | `templates/base.html:23`              | Missing Django `csrf_token` in form                     | **False positive** — Flask/Jinja2 CSRF token is already present                     |
+| `django-no-csrf-token`              | Blocking | `templates/dashboard.html:20`         | Missing Django `csrf_token` in form                     | **False positive** — Flask/Jinja2 CSRF token is already present                     |
+| `django-no-csrf-token`              | Blocking | `templates/disruption_detail.html:27` | Missing Django `csrf_token` in form                     | **False positive** — Flask/Jinja2 CSRF token is already present                     |
+| `django-no-csrf-token`              | Blocking | `templates/disruption_detail.html:36` | Missing Django `csrf_token` in form                     | **False positive** — Flask/Jinja2 CSRF token is already present                     |
+| `django-no-csrf-token`              | Blocking | `templates/disruption_detail.html:59` | Missing Django `csrf_token` in form                     | **False positive** — Flask/Jinja2 CSRF token is already present                     |
+| `django-no-csrf-token`              | Blocking | `templates/login.html:8`              | Missing Django `csrf_token` in form                     | **False positive** — Flask/Jinja2 CSRF token is already present                     |
+| `formatted-sql-query`               | Blocking | `tools/check_db.py:102`               | Formatted SQL in `PRAGMA table_info(...)`               | **Low risk / FP** — `PRAGMA` cannot be parameterized; input is from `sqlite_master` |
+| `sqlalchemy-execute-raw-query`      | Blocking | `tools/check_db.py:102`               | Raw SQL concatenation in `PRAGMA table_info(...)`       | **Low risk / FP** — duplicate finding on same line                                  |
+| `formatted-sql-query`               | Blocking | `tools/check_db.py:117`               | Formatted SQL in `PRAGMA index_list(...)`               | **Low risk / FP** — `PRAGMA` cannot be parameterized; input is from `sqlite_master` |
+| `sqlalchemy-execute-raw-query`      | Blocking | `tools/check_db.py:117`               | Raw SQL concatenation in `PRAGMA index_list(...)`       | **Low risk / FP** — duplicate finding on same line                                  |
+| `formatted-sql-query`               | Blocking | `tools/check_db.py:122`               | Formatted SQL in `PRAGMA index_info("{name}")`          | **Low risk** — escape `name` like `quoted` for consistency                          |
+| `sqlalchemy-execute-raw-query`      | Blocking | `tools/check_db.py:122`               | Raw SQL concatenation in `PRAGMA index_info("{name}")`  | **Low risk** — duplicate finding on same line                                       |
+| `formatted-sql-query`               | Blocking | `tools/check_db.py:140`               | Formatted SQL in `PRAGMA foreign_key_list(...)`         | **Low risk / FP** — `PRAGMA` cannot be parameterized; input is from `sqlite_master` |
+| `sqlalchemy-execute-raw-query`      | Blocking | `tools/check_db.py:140`               | Raw SQL concatenation in `PRAGMA foreign_key_list(...)` | **Low risk / FP** — duplicate finding on same line                                  |
+___
