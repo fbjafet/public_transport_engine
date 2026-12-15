@@ -80,7 +80,7 @@ Scanned 9–15 Dec 2026. Tools: Bandit 1.9.4, Semgrep (`--config=auto` via Docke
 
 ### B113 — request_without_timeout — MEDIUM (Low confidence) — services/ai_service.py:82
 **False positive (justified).** Line 97 already passes `timeout=_setting("LLM_TIMEOUT_SECONDS")`. Bandit flags it at low confidence because it cannot statically verify that `_setting(...)` never returns `None`. In `app/config.py`, `LLM_TIMEOUT_SECONDS` is loaded via `_int("LLM_TIMEOUT_SECONDS", 15)`, which always resolves to an integer (default `15`).
-**Fixed / Documented:** added scoped `# nosec B113` comment on `services/ai_service.py:82` referencing `Config.LLM_TIMEOUT_SECONDS`. Re-ran `bandit -r . -x ./.venv,./venv,./tests -ll` (0 High, 0 Medium) and saved `security/bandit-after.json`. Commit `<commit-sha>`.
+**Fixed / Documented:** added scoped `# nosec B113` comment on `services/ai_service.py:82` referencing `Config.LLM_TIMEOUT_SECONDS`. Re-ran `bandit -r . -x ./.venv,./venv,./tests -ll` (0 High, 0 Medium) and saved `security/bandit-after.json`. Commit `"Harden CI workflow, document Bandit B113, and add security audit report`.
 
 ### Bandit (Multiple IDs) — Third-party pip vendor findings — HIGH / MEDIUM / LOW — ./venv/Lib/site-packages/pip/
 **Not in application code.** The initial scan (`bandit -r . -x ./.venv,./tests`) reported 402 findings (8 High: `B202`, `B411`, `B602`; 8 Medium: `B102`, `B108`, `B301`, `B604`, `B608`; 386 Low: `B101`, `B105`, `B110`, `B311`, `B403`, `B404`, `B603`, `B607`) because an extraneous dotless `./venv` directory was scanned alongside application code.
@@ -92,7 +92,7 @@ Scanned 9–15 Dec 2026. Tools: Bandit 1.9.4, Semgrep (`--config=auto` via Docke
 - `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4`
 - `actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5`
 
-Semgrep findings in `.github/workflows/ci.yml` dropped from 4 to 0; saved `security/semgrep-after.json`. Commit `<commit-sha>`.
+Semgrep findings in `.github/workflows/ci.yml` dropped from 4 to 0; saved `security/semgrep-after.json`. Commit `"Harden CI workflow, document Bandit B113, and add security audit report."
 
 ### Semgrep — django-no-csrf-token — BLOCKING — templates/base.html:23, templates/dashboard.html:20, templates/disruption_detail.html:27,36,59, templates/login.html:8
 **Not a vulnerability here (6 false positives).** This rule checks for Django's `{% csrf_token %}` tag. This application uses Flask/Jinja2 and already includes `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">` in every flagged form, verified by `tests/test_access_control.py` and `tests/test_auth.py`.
