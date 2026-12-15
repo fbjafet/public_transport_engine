@@ -79,7 +79,7 @@ def _call_llm(system_prompt: str, user_prompt: str) -> dict[str, Any] | None:
         return None
 
     try:
-        response = requests.post(
+        response = requests.post( #nosec B113 - timeout set via Config (default 15s)
             _setting("LLM_API_URL"),
             headers={
                 "Authorization": f"Bearer {api_key}",
