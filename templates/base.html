@@ -1,41 +1,86 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Transit Dispatch Engine{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <!-- Tailwind Play CDN: fine for local development; replace with a compiled CSS build before production. -->
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="{{ url_for('static', filename='js/forms.js') }}" defer></script>
 </head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <a href="{{ url_for('dashboard.index') }}">Transit Disruption &amp; Notification Engine</a>
-    </div>
-    {% if current_user %}
-    <nav>
-      <a href="{{ url_for('dashboard.index') }}">Dashboard</a>
-      <a href="{{ url_for('dashboard.list_routes') }}">Routes</a>
-      {% if current_user.role == 'dispatcher' %}
-        <a href="{{ url_for('disruptions.new_disruption_form') }}" class="btn btn-primary">+ Log Disruption</a>
+<body class="flex min-h-screen flex-col bg-slate-50 text-slate-900 antialiased">
+  <a href="#main-content"
+     class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-blue-700 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-blue-900">
+    Skip to main content
+  </a>
+
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+      <a href="{{ url_for('dashboard.index') }}"
+         class="rounded text-base font-semibold tracking-tight text-slate-900 hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:text-lg">
+        Transit Disruption &amp; Notification Engine
+      </a>
+
+      {% if current_user %}
+      <nav aria-label="Main" class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <a href="{{ url_for('dashboard.index') }}"
+           class="rounded px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+          Dashboard
+        </a>
+        <a href="{{ url_for('dashboard.list_routes') }}"
+           class="rounded px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+          Routes
+        </a>
+        {% if current_user.role == 'dispatcher' %}
+          <a href="{{ url_for('disruptions.new_disruption_form') }}"
+             class="rounded-md border border-blue-700 bg-white px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+            + Log Disruption
+          </a>
+        {% endif %}
+        <span class="px-1 text-xs text-slate-600">
+          {{ current_user.username }} ({{ current_user.role }})
+        </span>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit"
+                  class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+            Sign out
+          </button>
+        </form>
+      </nav>
       {% endif %}
-      <span class="who">{{ current_user.username }} ({{ current_user.role }})</span>
-      <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form nav-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn-ghost btn-nav">Sign out</button>
-      </form>
-    </nav>
-    {% endif %}
+    </div>
   </header>
 
-  <main class="container">
+  <main id="main-content" class="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6">
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="flash flash-{{ category }}" role="status">{{ message }}</div>
-      {% endfor %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            {% if category == 'error' %}
+              {% set flash_cls = 'border-red-300 bg-red-50 text-red-900' %}
+            {% elif category == 'notice' %}
+              {% set flash_cls = 'border-amber-300 bg-amber-50 text-amber-900' %}
+            {% else %}
+              {% set flash_cls = 'border-blue-300 bg-blue-50 text-blue-900' %}
+            {% endif %}
+            <div class="rounded-md border px-4 py-3 text-sm font-medium {{ flash_cls }}" role="status">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
     {% endwith %}
+
     {% block content %}{% endblock %}
   </main>
+
+  <footer class="border-t border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-5xl flex-col gap-1 px-4 py-4 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+      <p>Transit Disruption &amp; Notification Engine</p>
+      <p>Operations &amp; Passenger Alert Console</p>
+    </div>
+  </footer>
 
   {% block scripts %}{% endblock %}
 </body>

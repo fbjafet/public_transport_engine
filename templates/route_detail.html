@@ -1,70 +1,91 @@
 {% extends "base.html" %}
+{% from "_macros.html" import status_pill %}
 {% block title %}{{ route.route_code }} — {{ route.name }}{% endblock %}
 
 {% block content %}
-<section class="card">
-  <div class="item-header">
-    <h2>{{ route.route_code }} — {{ route.name }} ({{ route.mode|capitalize }})</h2>
-    <span class="badge badge-{{ route.status }}">{{ route.status }}</span>
+<div>
+  <a href="{{ url_for('dashboard.list_routes') }}"
+     class="rounded text-sm font-medium text-blue-700 underline hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+    ← Back to All Routes
+  </a>
+</div>
+
+<section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+      {{ route.route_code }} — {{ route.name }} ({{ route.mode|capitalize }})
+    </h1>
+    {{ status_pill(route.status) }}
   </div>
 </section>
 
-<div class="grid-2">
-  <section class="card">
-    <h3>Stops</h3>
-    <ul class="stack">
+<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+  <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-lg font-semibold text-slate-900">Stops</h2>
+    <ul class="mt-4 space-y-2.5">
       {% for s in route.stops %}
-        <li class="item">
-          <strong>{{ s.stop_code }}</strong> — {{ s.name }}
+        <li class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
+          <span>
+            <strong class="font-semibold text-slate-900">{{ s.stop_code }}</strong> — {{ s.name }}
+          </span>
           {% if s.has_digital_signage %}
-            <span class="badge badge-normal">Signage</span>
+            {{ status_pill('signage', 'Signage') }}
           {% endif %}
         </li>
       {% else %}
-        <li class="muted">No stops mapped.</li>
+        <li class="text-sm text-slate-600">No stops mapped.</li>
       {% endfor %}
     </ul>
   </section>
 
-  <section class="card">
-    <h3>Upcoming Trips</h3>
-    <table>
-      <thead>
-        <tr>
-          <th>Headsign</th>
-          <th>Scheduled</th>
-          <th>Delay</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for t in trips %}
+  <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-lg font-semibold text-slate-900">Upcoming Trips</h2>
+    <div class="mt-4 overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-700">
           <tr>
-            <td>{{ t.headsign }}</td>
-            <td>{{ t.scheduled_departure|localtime('%H:%M %Z') }}</td>
-            <td>{% if t.delay_minutes %}+{{ t.delay_minutes }} min{% else %}On time{% endif %}</td>
-            <td><span class="badge badge-{{ t.status }}">{{ t.status }}</span></td>
+            <th scope="col" class="px-3 py-2">Headsign</th>
+            <th scope="col" class="px-3 py-2">Scheduled</th>
+            <th scope="col" class="px-3 py-2">Delay</th>
+            <th scope="col" class="px-3 py-2">Status</th>
           </tr>
-        {% else %}
-          <tr><td colspan="4" class="muted">No upcoming trips.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody class="divide-y divide-slate-200 bg-white">
+          {% for t in trips %}
+            <tr>
+              <td class="px-3 py-2.5 text-slate-900">{{ t.headsign }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 text-slate-700">{{ t.scheduled_departure|localtime('%H:%M %Z') }}</td>
+              <td class="whitespace-nowrap px-3 py-2.5 text-slate-700">
+                {% if t.delay_minutes %}+{{ t.delay_minutes }} min{% else %}On time{% endif %}
+              </td>
+              <td class="whitespace-nowrap px-3 py-2.5">{{ status_pill(t.status) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="px-3 py-3 text-slate-600">No upcoming trips.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 </div>
 
-<section class="card">
-  <h3>Active Disruptions</h3>
-  {% for d in active_disruptions %}
-    <div class="item">
-      <div class="item-header">
-        <span class="badge badge-{{ d.severity }}">{{ d.severity }}</span>
-        <a href="{{ url_for('disruptions.disruption_detail', disruption_id=d.id) }}">Open Incident →</a>
+<section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+  <h2 class="text-lg font-semibold text-slate-900">Active Disruptions</h2>
+  <div class="mt-4 space-y-3">
+    {% for d in active_disruptions %}
+      <div class="rounded-md border border-slate-200 bg-slate-50 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          {{ status_pill(d.severity) }}
+          <a href="{{ url_for('disruptions.disruption_detail', disruption_id=d.id) }}"
+             class="rounded text-sm font-medium text-blue-700 underline hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+            Open Incident →
+          </a>
+        </div>
+        <p class="mt-2 text-sm text-slate-700">{{ d.diversion_summary }}</p>
       </div>
-      <p>{{ d.diversion_summary }}</p>
-    </div>
-  {% else %}
-    <p class="muted">No active disruptions on this route.</p>
-  {% endfor %}
+    {% else %}
+      <p class="text-sm text-slate-600">No active disruptions on this route.</p>
+    {% endfor %}
+  </div>
 </section>
 {% endblock %}

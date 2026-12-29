@@ -1,32 +1,52 @@
 {% extends "base.html" %}
+{% from "_macros.html" import status_pill %}
 {% block title %}All Routes{% endblock %}
 
 {% block content %}
-<section class="card">
-  <h2>All Transit Routes</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Code</th>
-        <th>Name</th>
-        <th>Mode</th>
-        <th>Stops</th>
-        <th>Status</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r, stop_count in rows %}
+<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight text-slate-900">All Transit Routes</h1>
+    <p class="mt-1 text-sm text-slate-600">Browse all corridors, stop counts, and current operational status.</p>
+  </div>
+  {% if current_user and current_user.role == 'dispatcher' %}
+    <a href="{{ url_for('disruptions.new_disruption_form') }}"
+       class="inline-flex items-center justify-center rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+      + Log Disruption
+    </a>
+  {% endif %}
+</div>
+
+<section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-700">
         <tr>
-          <td><strong>{{ r.route_code }}</strong></td>
-          <td>{{ r.name }}</td>
-          <td>{{ r.mode|capitalize }}</td>
-          <td>{{ stop_count }}</td>
-          <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
-          <td><a href="{{ url_for('dashboard.route_detail', route_id=r.id) }}">Inspect →</a></td>
+          <th scope="col" class="px-3 py-2.5">Code</th>
+          <th scope="col" class="px-3 py-2.5">Name</th>
+          <th scope="col" class="px-3 py-2.5">Mode</th>
+          <th scope="col" class="px-3 py-2.5">Stops</th>
+          <th scope="col" class="px-3 py-2.5">Status</th>
+          <th scope="col" class="px-3 py-2.5 text-right"><span class="sr-only">Actions</span></th>
         </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody class="divide-y divide-slate-200 bg-white">
+        {% for r, stop_count in rows %}
+          <tr class="hover:bg-slate-50">
+            <td class="whitespace-nowrap px-3 py-3 font-semibold text-slate-900">{{ r.route_code }}</td>
+            <td class="px-3 py-3 text-slate-800">{{ r.name }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-slate-700">{{ r.mode|capitalize }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-slate-700">{{ stop_count }}</td>
+            <td class="whitespace-nowrap px-3 py-3">{{ status_pill(r.status) }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-right">
+              <a href="{{ url_for('dashboard.route_detail', route_id=r.id) }}"
+                 class="rounded font-medium text-blue-700 underline hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+                Inspect →
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 {% endblock %}

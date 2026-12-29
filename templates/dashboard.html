@@ -1,81 +1,117 @@
 {% extends "base.html" %}
+{% from "_macros.html" import status_pill %}
 {% block title %}Dispatcher Dashboard{% endblock %}
 
 {% block content %}
-<div class="grid-2">
-  <section class="card">
-    <h2>Active Disruptions ({{ active_disruptions|length }})</h2>
+<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight text-slate-900">Dispatcher Dashboard</h1>
+    <p class="mt-1 text-sm text-slate-600">Monitor active incidents, live passenger alerts, and corridor status.</p>
+  </div>
+  {% if current_user.role == 'dispatcher' %}
+    <a href="{{ url_for('disruptions.new_disruption_form') }}"
+       class="inline-flex items-center justify-center rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+      + Log Disruption
+    </a>
+  {% endif %}
+</div>
+
+<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+  <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-lg font-semibold text-slate-900">
+      Active Disruptions ({{ active_disruptions|length }})
+    </h2>
     {% if active_disruptions %}
-      <ul class="stack">
+      <ul class="mt-4 space-y-4">
         {% for d in active_disruptions %}
-          <li class="item">
-            <div class="item-header">
-              <strong>{{ d.route.route_code }} — {{ d.route.name }}</strong>
-              <span class="badge badge-{{ d.severity }}">{{ d.severity }}</span>
+          <li class="rounded-md border border-slate-200 bg-slate-50 p-4">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <strong class="text-sm font-semibold text-slate-900">
+                {{ d.route.route_code }} — {{ d.route.name }}
+              </strong>
+              {{ status_pill(d.severity) }}
             </div>
-            <p class="muted">{{ d.diversion_summary }}</p>
-            <div class="actions">
-              <a href="{{ url_for('disruptions.disruption_detail', disruption_id=d.id) }}" class="btn">{% if current_user.role == 'dispatcher' %}Manage Alerts{% else %}View{% endif %}</a>
+            <p class="mt-2 text-sm text-slate-600">{{ d.diversion_summary }}</p>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <a href="{{ url_for('disruptions.disruption_detail', disruption_id=d.id) }}"
+                 class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+                {% if current_user.role == 'dispatcher' %}Manage Alerts{% else %}View{% endif %}
+              </a>
               {% if current_user.role == 'dispatcher' %}
-              <form method="post" action="{{ url_for('disruptions.resolve_disruption', disruption_id=d.id) }}" data-once>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-ghost">Resolve</button>
-              </form>
+                <form method="post" action="{{ url_for('disruptions.resolve_disruption', disruption_id=d.id) }}" data-once>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit"
+                          class="rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50">
+                    Resolve
+                  </button>
+                </form>
               {% endif %}
             </div>
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">No active disruptions. All corridors operating normally.</p>
+      <p class="mt-4 text-sm text-slate-600">No active disruptions. All corridors operating normally.</p>
     {% endif %}
   </section>
 
-  <section class="card">
-    <div class="item-header">
-      <h2>Live Dispatch Feed</h2>
-      <span id="sse-status" class="badge badge-normal">Connecting...</span>
+  <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-lg font-semibold text-slate-900">Live Dispatch Feed</h2>
+      <span id="sse-status"
+            class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-800 ring-1 ring-inset ring-slate-300">
+        Connecting...
+      </span>
     </div>
-    <ul id="live-feed" class="stack" data-stream-url="{{ url_for('dashboard.event_stream') }}">
+    <ul id="live-feed" class="mt-4 space-y-3" data-stream-url="{{ url_for('dashboard.event_stream') }}">
       {% for a in recent_published %}
-        <li class="item">
-          <div class="item-header">
-            <strong>{{ a.disruption.route.route_code }} · {{ a.channel|upper }}</strong>
-            <span class="badge badge-{{ a.tone }}">{{ a.tone }}</span>
+        <li class="rounded-md border border-slate-200 bg-slate-50 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <strong class="text-xs font-semibold uppercase tracking-wide text-slate-900">
+              {{ a.disruption.route.route_code }} · {{ a.channel|upper }}
+            </strong>
+            {{ status_pill(a.tone) }}
           </div>
-          <p>{{ a.message_body }}</p>
+          <p class="mt-1.5 text-sm text-slate-800">{{ a.message_body }}</p>
         </li>
       {% else %}
-        <li class="muted" id="feed-empty">Waiting for live events...</li>
+        <li class="text-sm text-slate-600" id="feed-empty">Waiting for live events...</li>
       {% endfor %}
     </ul>
   </section>
 </div>
 
-<section class="card">
-  <h2>Network Route Status</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Code</th>
-        <th>Route</th>
-        <th>Mode</th>
-        <th>Status</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in routes %}
+<section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+  <h2 class="text-lg font-semibold text-slate-900">Network Route Status</h2>
+  <div class="mt-4 overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+      <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-700">
         <tr>
-          <td><strong>{{ r.route_code }}</strong></td>
-          <td>{{ r.name }}</td>
-          <td>{{ r.mode|capitalize }}</td>
-          <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
-          <td><a href="{{ url_for('dashboard.route_detail', route_id=r.id) }}">Timetable →</a></td>
+          <th scope="col" class="px-3 py-2.5">Code</th>
+          <th scope="col" class="px-3 py-2.5">Route</th>
+          <th scope="col" class="px-3 py-2.5">Mode</th>
+          <th scope="col" class="px-3 py-2.5">Status</th>
+          <th scope="col" class="px-3 py-2.5 text-right"><span class="sr-only">Actions</span></th>
         </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody class="divide-y divide-slate-200 bg-white">
+        {% for r in routes %}
+          <tr class="hover:bg-slate-50">
+            <td class="whitespace-nowrap px-3 py-3 font-semibold text-slate-900">{{ r.route_code }}</td>
+            <td class="px-3 py-3 text-slate-800">{{ r.name }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-slate-700">{{ r.mode|capitalize }}</td>
+            <td class="whitespace-nowrap px-3 py-3">{{ status_pill(r.status) }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-right">
+              <a href="{{ url_for('dashboard.route_detail', route_id=r.id) }}"
+                 class="rounded font-medium text-blue-700 underline hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+                Timetable →
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </section>
 {% endblock %}
 

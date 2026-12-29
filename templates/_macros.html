@@ -1,0 +1,69 @@
+{# Reusable status pill: uses colour, a glyph, and text so it never relies on colour alone. #}
+{% macro status_pill(value, label=None) -%}
+  {%- set key = (value or '')|string|lower|trim -%}
+  {%- set styles = {
+    'normal':        'bg-emerald-100 text-emerald-900 ring-emerald-300',
+    'on_time':       'bg-emerald-100 text-emerald-900 ring-emerald-300',
+    'resolved':      'bg-emerald-100 text-emerald-900 ring-emerald-300',
+    'published':     'bg-emerald-100 text-emerald-900 ring-emerald-300',
+    'live':          'bg-emerald-100 text-emerald-900 ring-emerald-300',
+
+    'delayed':       'bg-amber-100 text-amber-900 ring-amber-300',
+    'diverted':      'bg-amber-100 text-amber-900 ring-amber-300',
+    'medium':        'bg-amber-100 text-amber-900 ring-amber-300',
+    'moderate':      'bg-amber-100 text-amber-900 ring-amber-300',
+    'open':          'bg-amber-100 text-amber-900 ring-amber-300',
+    'draft':         'bg-amber-100 text-amber-900 ring-amber-300',
+    'reconnecting':  'bg-amber-100 text-amber-900 ring-amber-300',
+
+    'suspended':     'bg-red-100 text-red-900 ring-red-300',
+    'cancelled':     'bg-red-100 text-red-900 ring-red-300',
+    'high':          'bg-red-100 text-red-900 ring-red-300',
+    'critical':      'bg-red-100 text-red-900 ring-red-300',
+    'major':         'bg-red-100 text-red-900 ring-red-300',
+    'severe':        'bg-red-100 text-red-900 ring-red-300',
+    'urgent':        'bg-red-100 text-red-900 ring-red-300',
+
+    'low':           'bg-sky-100 text-sky-900 ring-sky-300',
+    'minor':         'bg-sky-100 text-sky-900 ring-sky-300',
+    'informational': 'bg-sky-100 text-sky-900 ring-sky-300',
+    'scheduled':     'bg-slate-100 text-slate-800 ring-slate-300',
+    'signage':       'bg-slate-100 text-slate-800 ring-slate-300',
+    'connecting':    'bg-slate-100 text-slate-800 ring-slate-300'
+  } -%}
+  {%- set glyphs = {
+    'normal':        '●',
+    'on_time':       '●',
+    'resolved':      '✓',
+    'published':     '✓',
+    'live':          '●',
+
+    'delayed':       '◐',
+    'diverted':      '◐',
+    'medium':        '◐',
+    'moderate':      '◐',
+    'open':          '◐',
+    'draft':         '○',
+    'reconnecting':  '◐',
+
+    'suspended':     '✕',
+    'cancelled':     '✕',
+    'high':          '▲',
+    'critical':      '▲',
+    'major':         '▲',
+    'severe':        '▲',
+    'urgent':        '▲',
+
+    'low':           '○',
+    'minor':         '○',
+    'informational': 'ℹ',
+    'scheduled':     '○',
+    'signage':       '■',
+    'connecting':    '○'
+  } -%}
+  {%- set text = label if label is not none else key.replace('_', ' ')|title -%}
+  <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset {{ styles.get(key, 'bg-slate-100 text-slate-800 ring-slate-300') }}">
+    <span aria-hidden="true">{{ glyphs.get(key, '•') }}</span>
+    {{ text }}
+  </span>
+{%- endmacro %}

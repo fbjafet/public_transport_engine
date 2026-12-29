@@ -2,36 +2,77 @@
 {% block title %}Log Disruption{% endblock %}
 
 {% block content %}
-<section class="card form-card">
-  <h2>Ingest Operational Alert / Driver Note</h2>
-  <form method="post" action="{{ url_for('disruptions.create_disruption') }}" class="stack" data-once>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>
-      Affected Route
-      <select name="route_id" id="route-select" required>
-        <option value="">Select a route...</option>
-        {% for r in routes %}
-          <option value="{{ r.id }}">{{ r.route_code }} — {{ r.name }} ({{ r.mode }})</option>
-        {% endfor %}
-      </select>
-    </label>
+<div class="mx-auto max-w-2xl space-y-4">
+  <a href="{{ url_for('dashboard.index') }}"
+     class="rounded text-sm font-medium text-blue-700 underline hover:text-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+    ← Back to Dashboard
+  </a>
 
-    <label>
-      Affected Stop (optional)
-      <select name="affected_stop_id" id="stop-select">
-        <option value="">Network / multiple stops</option>
-        {% for s in stops %}
-          <option value="{{ s.id }}" data-routes="{{ s.routes|map(attribute='id')|join(',') }}">{{ s.stop_code }} — {{ s.name }}</option>
-        {% endfor %}
-      </select>
-    </label>
+  <section class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+    <h1 class="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+      Ingest Operational Alert / Driver Note
+    </h1>
+    <p class="mt-1 text-sm text-slate-600">
+      Select the affected route and enter the driver note to draft passenger alerts.
+    </p>
 
-    <label>
-      Driver Note / Operational Incident Log
-      <textarea name="raw_driver_note" rows="4" required maxlength="{{ max_note }}" placeholder="e.g., Signal fault outside Connolly Station; trains held 15 mins northbound."></textarea>
-    </label>
+    <form method="post" action="{{ url_for('disruptions.create_disruption') }}" class="mt-6 space-y-5" data-once>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <button type="submit" class="btn btn-primary">Analyze Impact &amp; Draft Alerts</button>
-  </form>
-</section>
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div>
+          <label for="route-select" class="mb-1 block text-sm font-medium text-slate-900">
+            Affected Route
+          </label>
+          <select name="route_id" id="route-select" required
+                  class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+            <option value="">Select a route...</option>
+            {% for r in routes %}
+              <option value="{{ r.id }}">{{ r.route_code }} — {{ r.name }} ({{ r.mode }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="stop-select" class="mb-1 block text-sm font-medium text-slate-900">
+            Affected Stop <span class="font-normal text-slate-600">(optional)</span>
+          </label>
+          <select name="affected_stop_id" id="stop-select"
+                  class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+            <option value="">Network / multiple stops</option>
+            {% for s in stops %}
+              <option value="{{ s.id }}" data-routes="{{ s.routes|map(attribute='id')|join(',') }}">
+                {{ s.stop_code }} — {{ s.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="raw-driver-note" class="mb-1 block text-sm font-medium text-slate-900">
+          Driver Note / Operational Incident Log
+        </label>
+        <textarea id="raw-driver-note" name="raw_driver_note" rows="4" required maxlength="{{ max_note }}"
+                  aria-describedby="note-help"
+                  placeholder="e.g., Signal fault outside Connolly Station; trains held 15 mins northbound."
+                  class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"></textarea>
+        <p id="note-help" class="mt-1 text-xs text-slate-600">
+          Up to {{ max_note }} characters.
+        </p>
+      </div>
+
+      <div class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-end">
+        <a href="{{ url_for('dashboard.index') }}"
+           class="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
+          Cancel
+        </a>
+        <button type="submit"
+                class="inline-flex items-center justify-center rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-50">
+          Analyze Impact &amp; Draft Alerts
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
 {% endblock %}
