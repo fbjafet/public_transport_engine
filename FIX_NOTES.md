@@ -34,6 +34,7 @@ The suite covers the state rules, model-output validation, the live-feed broker,
 - **Temporary CSP relaxation (development only):** Added `https://cdn.tailwindcss.com` to `script-src` and `'unsafe-inline'` to `style-src` in `app/security.py` so the Tailwind Play CDN can run locally. Updated `test_security_headers` in `tests/test_access_control.py` to keep forbidding `'unsafe-inline'` in `script-src` while pinning `style-src` to `"style-src 'self' 'unsafe-inline'"`.
 - **Offline NTA GTFS importer & static timetable mode:** Added `tools/import_gtfs.py` (Option A: streams directly from gitignored `data/gtfs/*.zip` archives into existing tables with no schema changes; 100% Luas/Irish Rail, top 20% Dublin Bus/Bus Éireann by scheduled trip count) and a `STATIC_TIMETABLE=1` flag in `routes/dashboard.py` that bypasses the `now - 15 min` lookback window so static timetables stay visible without daily re-runs.
 - **Docker Compose setup:** Added `docker-compose.yml` running `db` (`postgres:16`, named volume `postgres_data`) and `web` (`build: .`, reading `.env.docker`) so the database and Flask app run as separate managed containers.
+- **Docker & Compose hardening:** Added `.dockerignore` (excluding `.git`, `.env*`, `.venv/`, `data/`, `tests/`, `docs/`, and caches). Updated `Dockerfile` to pin `python:3.12-slim-bookworm`, run as non-root `appuser` (no `/app/data` folder since PostgreSQL uses the `postgres_data` volume), add a `HEALTHCHECK` against `/healthz`, and run `gunicorn -c gunicorn.conf.py --bind 0.0.0.0:5000 run:app` (keeping 1 worker). Added pinned `gunicorn; sys_platform != "win32"` to `requirements.txt`. Updated `docker-compose.yml` to read Postgres credentials from `.env` and bind port `5432` to `127.0.0.1`.
 
 ## What I am knowingly leaving, and why
 
@@ -72,4 +73,12 @@ The suite covers the state rules, model-output validation, the live-feed broker,
 - Lists are not paginated; loading the GTFS snapshot significantly increases route and stop counts (especially the `<select>` stop dropdown in `disruption_new.html`).
 - TLS termination is expected from your proxy; HSTS is set directly by the app in `app/security.py`.
 
-**Verification status.** Local SQLite `pytest` passed (**183 passed, 2 skipped, 7 xfailed**), `ruff check` passed on `tools/import_gtfs.py` and `routes/dashboard.py`, and Alembic migration `0002 (head)` was verified against PostgreSQL in Docker. PostgreSQL row-lock concurrency tests and Alembic migration round-trip checks are verified by `.github/workflows/ci.yml`.
+**Intentional deviations from the lecturer's example `Dockerfile`.**
+
+| Topic | Lecturer's Example | What Was Implemented | Why |
+| :--- | :--- | :--- | :--- |
+| **Gunicorn workers** | `--workers 2` | Kept **1 worker** (`gthread`) via `gunicorn -c gunicorn.conf.py --bind 0.0.0.0:5000 run:app` | The live SSE broker and rate limiters run in process memory. Multiple worker processes would isolate subscribers and counters, causing missed live events and inconsistent rate limits. |
+| **Health check endpoint** | `http://localhost:5000/` | `http://127.0.0.1:5000/healthz` | Authentication is default-deny, so `/` requires login and redirects unauthenticated requests. `/healthz` is the dedicated public endpoint returning `{"status": "ok"}` (using `127.0.0.1` also avoids IPv6 resolution issues inside slim containers). |
+| **Persistent data storage** | Writable `/app/data` folder with a mounted volume (for SQLite) | Named PostgreSQL volume (`postgres_data`) in `docker-compose.yml`; no `/app/data` folder created | The containerized app uses PostgreSQL rather than SQLite. All persistent data lives in the `db` container's volume, so the `web` container needs no local writable data directory for `appuser`. |
+
+**Verification status.** Local SQLite `pytest` passed (**183 passed, 2 skipped, 7 xfailed**), `ruff check` passed on `tools/import_gtfs.py` and `routes/dashboard.py`, and Alembic migration `0002 (head)` was verified against PostgreSQL in Docker. PostgreSQL row-lock concurrency tests and Alembic migration round-trip checks are verified by `.github/workflows/ci.yml`. Docker Compose `web` image rebuilt and verified `(healthy)`, running as `appuser` with 1 Gunicorn worker and no secrets/`data/` copied into the container.

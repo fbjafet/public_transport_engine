@@ -18,7 +18,7 @@ set -a && source .env && set +a                      # load .env into current sh
 alembic upgrade head                                 # requires PostgreSQL (see note below)
 python -m seeds.seed_data                            # optional demo data
 flask --app run create-user alice --role dispatcher  # prompts for a 12+ character password
-python run.py                                        # [http://127.0.0.1:5000](http://127.0.0.1:5000)
+python run.py                                        # http://127.0.0.1:5000
 ```
 
 > **Note:** `alembic upgrade head` requires **PostgreSQL** because migration `0002` uses `op.create_check_constraint`, which SQLite does not support without batch mode. For throwaway local SQLite testing, set `AUTO_CREATE_SCHEMA=1` instead.
@@ -26,6 +26,8 @@ python run.py                                        # [http://127.0.0.1:5000](h
 Roles: `dispatcher` can log, regenerate, publish and resolve; `viewer` is read-only.
 
 ## Docker Compose
+
+Make sure `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` are set in `.env` (see `.env.example`). Compose binds PostgreSQL to `127.0.0.1:5432` (localhost only) and runs Flask via Gunicorn as a non-root user (`appuser`) with a `/healthz` health check.
 
 To run PostgreSQL and Flask together in separate containers using `.env.docker`:
 
@@ -102,7 +104,7 @@ CI (`.github/workflows/ci.yml`) runs the suite on SQLite and PostgreSQL, then ch
 - [ ] Migration rehearsed on a copy of production data
 - [ ] `APP_ENV=production` (or unset), a random `SECRET_KEY` of 32+ characters, a dedicated database user
 - [ ] Replace the Tailwind Play CDN with a locally compiled `static/style.css` and revert `app/security.py` and `tests/test_access_control.py` back to strict `'self'` CSP
-- [ ] Do not expose PostgreSQL port `5432` to `0.0.0.0` (bind to `127.0.0.1:5432:5432` or keep it on the internal Docker network only)
+- [ ] Do not expose PostgreSQL port `5432` to `0.0.0.0` (bind to `127.0.0.1:5432:5432` or keep it on the internal Docker network only; `docker-compose.yml` already binds to `127.0.0.1` locally)
 - [ ] Unset `STATIC_TIMETABLE` and switch `tools/import_gtfs.py` to daily 24–48h rolling updates if live departures are required
 - [ ] Served over HTTPS; behind a proxy set `TRUSTED_PROXY_COUNT` (otherwise login rate limits count the proxy's address)
 - [ ] Run with `gunicorn -c gunicorn.conf.py run:app`, **one worker process** (the live feed is in-process)
@@ -122,6 +124,9 @@ tools/              import_gtfs.py (offline NTA GTFS CLI importer)
 data/gtfs/          local gitignored NTA GTFS .zip archives
 templates/ static/ seeds/ tests/
 docker-compose.yml  local PostgreSQL + Flask Compose stack
+Dockerfile
+.dockerignore
+gunicorn.conf.py
 ```
 
 ## Security highlights

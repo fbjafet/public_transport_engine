@@ -314,16 +314,16 @@ ___
 | `formatted-sql-query`               | Blocking | `tools/check_db.py:140`               | Formatted SQL in `PRAGMA foreign_key_list(...)`         | **Low risk / FP** — `PRAGMA` cannot be parameterized; input is from `sqlite_master` |
 | `sqlalchemy-execute-raw-query`      | Blocking | `tools/check_db.py:140`               | Raw SQL concatenation in `PRAGMA foreign_key_list(...)` | **Low risk / FP** — duplicate finding on same line                                  |
 ___
-### Entry [8: [UX/UI improvement - Week 6]
+### Entry [8]: [UX/UI improvement - Week 6]
 
 - **Date:** [2026-12-29]
 - **Tool:** [Gemini, Neon, Medium]
 - **Task (why I used AI here):** [Change and/or adequate front-end]
 - **What it produced:** [answers on the table below]
 - **Decision:** Modified
-- **Why:** [Front-end wasn't complying with acessibility]
+- **Why:** [Front-end wasn't complying with accessibility]
 - **What I checked:** [Tested and registered app after changes were made]
-- **Decisions the AI made that I did not specify:** [None]
+- **Decisions the AI made that I did not specify:** [See table below]
 - **Commit:** [Rewrite Flask templates with mobile-first Tailwind CSS and accessible landmarks]
 
 ___
@@ -362,16 +362,16 @@ Check the **CSP relaxation (`app/security.py`) paired with the unpinned Tailwind
 It is the only change in this entire thread that intentionally weakens a security control you had already hardened: it introduces an unpinned third-party script (`[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)`) without Subresource Integrity into `script-src`, enables `'unsafe-inline'` in `style-src`, and relaxes the automated test in `tests/test_access_control.py` that used to guard against `'unsafe-inline'`. Because everything currently works and `pytest` passes, it is the easiest change to forget before moving to production. Note it clearly in your security/decision log (and plan to replace it with a local Tailwind CLI build into `static/style.css` so you can revert `app/security.py` and `test_security_headers` back to strict `'self'`).
 
 ___
-### Entry [9: [DB improvement and creating volumes in Docker]
+### Entry [9]: [DB improvement and creating volumes in Docker]
 
 - **Date:** [2026-12-30]
 - **Tool:** [Gemini, Neon, Medium]
-- **Task (why I used AI here):** [Adding a bigger list of stops in database and adequating my container in Docker]
+- **Task (why I used AI here):** [Adding a bigger list of stops in database and adapting my container in Docker]
 - **What it produced:** [answers on the table below]
 - **Decision:** Modified
 - **Why:** [Although the list of stops is static, it works better for testing]
 - **What I checked:** [Tested and registered app after changes were made]
-- **Decisions the AI made that I did not specify:** [None]
+- **Decisions the AI made that I did not specify:** [See table below]
 - **Commit:** ["Add static NTA GTFS importer, Docker Compose setup, and updated docs" -m "- Add offline CLI importer (tools/import_gtfs.py) and ignore data/ in .gitignore - Add STATIC_TIMETABLE=1 toggle in routes/dashboard.py - Add docker-compose.yml for PostgreSQL and Flask services - Update requirements-dev.txt, README.md, FIX_NOTES.md, specification.md, and docs/ai-usage-log.md"]
 
 ___
@@ -411,5 +411,26 @@ ___
 Check the **CSP relaxation (`app/security.py`) paired with the unpinned Tailwind Play CDN (`templates/base.html`)** first.
 
 Across the entire thread, it is the only change that intentionally weakens an existing security control—allowing an unpinned third-party script (`[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)`) without Subresource Integrity into `script-src`, enabling `'unsafe-inline'` in `style-src`, and relaxing `test_security_headers` in `tests/test_access_control.py` so the suite stays green. Because everything works smoothly right now, it is the easiest thing to carry into production by accident; replacing it with a locally compiled `static/style.css` (and reverting `app/security.py` and the test back to strict `'self'`) should be your top check before deploying.
+
+___
+### Entry [10]: [Docker improvement after lecturer's feedback]
+
+- **Date:** [2026-12-30]
+- **Tool:** [Gemini, Neon, Medium]
+- **Task (why I used AI here):** [Adapting dockerfile]
+- **What it produced:** [answers on the table below]
+- **Decision:** Modified
+- **Why:** [Revising good practice and implementing in a way to suit my app architecture]
+- **What I checked:** [Tested and registered app after changes were made]
+- **Decisions the AI made that I did not specify:** [See table below]
+- **Commit:** ["Harden Docker setup and update documentation" -m "- Pin python:3.12-slim-bookworm, run as non-root appuser, add /healthz HEALTHCHECK, and switch to Gunicorn (1 worker via gunicorn.conf.py) in Dockerfile - Update .dockerignore to exclude secrets, caches, .venv, and data/ - Add pinned gunicorn (non-Windows) to requirements.txt - Add PostgreSQL placeholder variables to .env.example - Update README.md, FIX_NOTES.md, specification.md, and docs/ai-usage-log.md"]
+___
+## Table related to Entry 10
+
+| Topic | Lecturer's Example | What Was Implemented | Why |
+| :--- | :--- | :--- | :--- |
+| **Gunicorn workers** | `--workers 2` | Kept **1 worker** (`gthread`) via `gunicorn -c gunicorn.conf.py --bind 0.0.0.0:5000 run:app` | The live SSE broker and rate limiters run in process memory. Multiple worker processes would isolate subscribers and counters, causing missed live events and inconsistent rate limits. |
+| **Health check endpoint** | `http://localhost:5000/` | `http://127.0.0.1:5000/healthz` | Authentication is default-deny, so `/` requires login and redirects unauthenticated requests. `/healthz` is the dedicated public endpoint returning `{"status": "ok"}` (using `127.0.0.1` also avoids IPv6 resolution issues inside slim containers). |
+| **Persistent data storage** | Writable `/app/data` folder with a mounted volume (for SQLite) | Named PostgreSQL volume (`postgres_data`) in `docker-compose.yml`; no `/app/data` folder created | The containerized app uses PostgreSQL rather than SQLite. All persistent data lives in the `db` container's volume, so the `web` container needs no local writable data directory for `appuser`. |
 
 ___

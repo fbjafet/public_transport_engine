@@ -1,0 +1,34 @@
+# Git and editor files
+.git
+.gitignore
+.github
+.vscode
+
+# Secrets and local environment files
+.env
+.env.*
+
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local SQLite databases and raw GTFS archives (~106 MB)
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+data/
+
+# Non-runtime project files
+tests/
+docs/
+*.md
+Dockerfile
+.dockerignore
+docker-compose.yml
