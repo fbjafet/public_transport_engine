@@ -1,3 +1,5 @@
+# After
+import os
 from datetime import datetime, timedelta, timezone
 
 from flask import (
@@ -72,14 +74,25 @@ def route_detail(route_id: int):
         if not route:
             abort(404)
 
+        ##upcoming_trips = db.scalars(
+        ##    select(Trip)
+        ##    .where(
+        ##        Trip.route_id == route_id,
+        ##        Trip.scheduled_departure >= datetime.now(timezone.utc) - TRIP_LOOKBACK,
+        ##    )
+        ##    .order_by(Trip.scheduled_departure.asc())
+        ##    .limit(TRIP_LIMIT)
+        ##).all()
+
+        trip_query = select(Trip).where(Trip.route_id == route_id)
+        # Set STATIC_TIMETABLE=1 to consult the static GTFS snapshot without daily re-runs.
+        # Unset it once you switch tools/import_gtfs.py to daily 24-48h rolling updates.
+        if os.getenv("STATIC_TIMETABLE") != "1":
+         trip_query = trip_query.where(
+             Trip.scheduled_departure >= datetime.now(timezone.utc) - TRIP_LOOKBACK
+         )
         upcoming_trips = db.scalars(
-            select(Trip)
-            .where(
-                Trip.route_id == route_id,
-                Trip.scheduled_departure >= datetime.now(timezone.utc) - TRIP_LOOKBACK,
-            )
-            .order_by(Trip.scheduled_departure.asc())
-            .limit(TRIP_LIMIT)
+         trip_query.order_by(Trip.scheduled_departure.asc()).limit(TRIP_LIMIT)
         ).all()
 
         active_disruptions = db.scalars(
